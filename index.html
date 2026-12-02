@@ -1,0 +1,558 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0b0a10">
+<title>Tournament Tools</title>
+<style>
+:root{--bg:#0b0a10;--card:#16141f;--card2:#1d1a29;--line:#2a2736;--tx:#f2f0f8;--mut:#9a95ad;--ac:#f5a524;--bad:#ff5d5d;--ok:#3ddc97}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{padding:12px 16px;border-bottom:1px solid var(--line);display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;position:sticky;top:0;background:var(--bg);z-index:5}
+header h1{margin:0;font-size:18px}
+nav{display:flex;gap:6px}
+nav button{background:var(--card);color:var(--mut);border:1px solid var(--line);padding:8px 14px;border-radius:999px;font:inherit;cursor:pointer}
+nav button.on{background:var(--ac);color:#111;border-color:var(--ac);font-weight:600}
+main{max-width:980px;margin:0 auto;padding:14px 14px 60px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px}
+.card h2{margin:0 0 10px;font-size:16px}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.row>label{flex:1 1 150px}
+label{display:block;font-size:13px;color:var(--mut)}
+input,select,textarea{width:100%;margin-top:4px;background:var(--card2);color:var(--tx);border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit}
+input[type=color]{padding:2px;height:42px}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--ac);outline-offset:0}
+input.bad{border-color:var(--bad);background:#2a1519}
+button.btn{background:var(--ac);color:#111;border:0;border-radius:10px;padding:10px 14px;font:inherit;font-weight:600;cursor:pointer}
+button.btn.ghost{background:var(--card2);color:var(--tx);border:1px solid var(--line);font-weight:500}
+button.btn.danger{background:transparent;color:var(--bad);border:1px solid var(--bad)}
+button.btn:disabled{opacity:.5;cursor:default}
+.mut{color:var(--mut)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.chip{background:var(--card2);border:1px solid var(--line);border-radius:999px;padding:4px 6px 4px 12px;display:inline-flex;align-items:center;gap:6px}
+.chip button{background:none;border:0;color:var(--mut);cursor:pointer;font-size:14px;padding:2px 6px}
+.tbl{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:520px}
+th,td{padding:8px 6px;text-align:center;border-bottom:1px solid var(--line);white-space:nowrap}
+th{color:var(--mut);font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+td.l,th.l{text-align:left}
+td input{width:70px;margin:0;padding:7px;text-align:center}
+tr.top1 td:first-child{box-shadow:inset 4px 0 0 #ffd24a}
+tr.top2 td:first-child{box-shadow:inset 4px 0 0 #c9cfd8}
+tr.top3 td:first-child{box-shadow:inset 4px 0 0 #d08a4e}
+td.tot{font-weight:700;color:var(--ac)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.tabs button{background:var(--card2);color:var(--mut);border:1px solid var(--line);border-radius:8px;padding:7px 12px;font:inherit;cursor:pointer}
+.tabs button.on{background:var(--ac);color:#111;border-color:var(--ac);font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:8px}
+details summary{cursor:pointer;color:var(--mut);margin-bottom:8px}
+.msg{margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--card2);border:1px solid var(--line)}
+.msg.ok{border-color:var(--ok);color:var(--ok)}
+.msg.err{border-color:var(--bad);color:var(--bad)}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.pubwrap{max-width:560px;margin:0 auto}
+.pubwrap h2{font-size:22px;margin:6px 0 2px}
+.plr{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
+@media(max-width:480px){.plr{grid-template-columns:1fr}}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+
+<header id="topbar">
+  <h1 id="appTitle">🏆 Tournament Tools</h1>
+  <nav id="tabs">
+    <button data-tab="pt" class="on">Point Table</button>
+    <button data-tab="reg">Registration</button>
+  </nav>
+</header>
+
+<main>
+
+<!-- ============ POINT TABLE ============ -->
+<section id="pt">
+  <div class="card">
+    <h2>Tournament</h2>
+    <div class="row">
+      <label>Tournament name<input id="title" maxlength="60"></label>
+      <label>Stage / Day<input id="stage" maxlength="40" placeholder="Day 1"></label>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <label>Game
+        <select id="game">
+          <option value="bgmi">BGMI / PUBG Mobile</option>
+          <option value="ff">Free Fire</option>
+          <option value="custom">Custom</option>
+        </select>
+      </label>
+      <label>Points per kill<input id="kill" type="number" min="0" step="0.5"></label>
+      <label>Theme colour<input id="accent" type="color"></label>
+    </div>
+    <details style="margin-top:12px">
+      <summary>Placement points (edit karna ho to)</summary>
+      <div class="grid" id="placeGrid"></div>
+    </details>
+  </div>
+
+  <div class="card">
+    <h2>Teams (<span id="teamCount">0</span>)</h2>
+    <div class="row">
+      <label style="flex:3 1 200px">Team name<input id="teamName" maxlength="40" placeholder="Team name likho"></label>
+      <div style="flex:0 0 auto;align-self:flex-end"><button class="btn" id="addTeam">Add team</button></div>
+    </div>
+    <details style="margin-top:10px">
+      <summary>Ek saath bahut saari teams paste karo</summary>
+      <textarea id="bulk" rows="5" placeholder="Har line mein ek team ka naam"></textarea>
+      <div class="actions"><button class="btn ghost" id="addBulk">Add all</button></div>
+    </details>
+    <div class="chips" id="teamList"></div>
+  </div>
+
+  <div class="card">
+    <h2>Match results</h2>
+    <div class="tabs" id="matchTabs"></div>
+    <div class="tbl" id="matchBody"></div>
+  </div>
+
+  <div class="card">
+    <h2>Standings</h2>
+    <div class="tbl" id="stand"></div>
+    <div class="actions">
+      <button class="btn" id="dlPng">Download image (PNG)</button>
+      <button class="btn ghost" id="copyTxt">Copy text (WhatsApp)</button>
+      <button class="btn danger" id="resetAll">Sab reset karo</button>
+    </div>
+    <div id="ptMsg"></div>
+  </div>
+</section>
+
+<!-- ============ REGISTRATION (organizer) ============ -->
+<section id="reg" hidden>
+  <div class="card">
+    <h2>Registration link banao</h2>
+    <p class="mut" style="margin-top:0">Teams ko ye link bhejo. Form bharne par data aapki Google Sheet mein jayega (setup README mein hai).</p>
+    <label>Google Apps Script URL
+      <input id="endpoint" placeholder="https://script.google.com/macros/s/.../exec">
+    </label>
+    <label style="margin-top:10px">Total slots
+      <input id="slots" type="number" min="1" max="100">
+    </label>
+    <label style="margin-top:10px">Share link
+      <input id="shareLink" readonly>
+    </label>
+    <div class="actions">
+      <button class="btn" id="copyLink">Copy link</button>
+      <button class="btn ghost" id="openLink">Form dekho</button>
+    </div>
+    <div id="linkMsg"></div>
+  </div>
+
+  <div class="card">
+    <h2>Registered teams</h2>
+    <p class="mut" style="margin-top:0">Google Sheet se team names Point Table mein le aao. Poori details (captain, number, IDs) sheet mein hi milengi.</p>
+    <div class="actions" style="margin-top:0">
+      <button class="btn" id="loadSheet">Sheet se teams load karo</button>
+    </div>
+    <div id="loadMsg"></div>
+  </div>
+
+  <div class="card" id="localCard" hidden>
+    <h2>Is device par saved registrations (test)</h2>
+    <p class="mut" style="margin-top:0">Jab Apps Script URL set nahi hota, form ka data sirf isi browser mein rehta hai.</p>
+    <div class="tbl"><table id="localTbl"></table></div>
+    <div class="actions"><button class="btn ghost" id="localToTeams">Teams mein add karo</button><button class="btn danger" id="localClear">Clear</button></div>
+  </div>
+</section>
+
+<!-- ============ REGISTRATION (public form) ============ -->
+<section id="pub" hidden>
+  <div class="pubwrap">
+    <p class="mut" style="margin:6px 0 0">Team registration</p>
+    <h2 id="pubTitle"></h2>
+    <p class="mut" id="pubSlots" style="margin-top:0"></p>
+    <form id="regForm" class="card" autocomplete="off">
+      <label>Team name *<input name="team" maxlength="40" required></label>
+      <div class="row" style="margin-top:10px">
+        <label>Captain name *<input name="captain" maxlength="40" required></label>
+        <label>WhatsApp number *<input name="phone" maxlength="16" inputmode="tel" required pattern="[+]?[0-9 ]{10,16}"></label>
+      </div>
+      <div id="plrs"></div>
+      <div class="actions"><button class="btn" id="submitBtn" type="submit">Register</button></div>
+      <div id="pubMsg"></div>
+    </form>
+  </div>
+</section>
+
+</main>
+
+<script>
+(function(){
+'use strict';
+var $=function(s){return document.querySelector(s)};
+var esc=function(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
+var store={
+  get:function(k,d){try{var v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}},
+  set:function(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+};
+var uid=function(){return 't'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)};
+
+var MAXPOS=25;
+var PRESETS={
+  bgmi:{place:[10,6,5,4,3,2,1,1],kill:1},
+  ff:{place:[12,9,8,7,6,5,4,3,2,1],kill:1},
+  custom:{place:[],kill:1}
+};
+function pad(a){var r=[];for(var i=0;i<MAXPOS;i++)r.push(a[i]||0);return r}
+
+var S=Object.assign({
+  title:'My Tournament',stage:'Day 1',accent:'#f5a524',game:'bgmi',
+  place:pad(PRESETS.bgmi.place),kill:1,teams:[],matches:[],cur:0,
+  slots:16,endpoint:'',subs:[]
+},store.get('tt_state',{}));
+function save(){store.set('tt_state',S)}
+
+var EP_OK=/^https:\/\/script\.google\.com\/(a\/macros\/[\w.-]+\/|macros\/)s\/[\w-]+\/exec$/;
+
+/* ---------- helpers ---------- */
+function flash(sel,text,kind){
+  var el=$(sel);el.innerHTML='';
+  if(!text)return;
+  var d=document.createElement('div');d.className='msg'+(kind?' '+kind:'');d.textContent=text;el.appendChild(d);
+}
+function copyText(txt){
+  if(navigator.clipboard&&navigator.clipboard.writeText){return navigator.clipboard.writeText(txt)}
+  return new Promise(function(res,rej){
+    var ta=document.createElement('textarea');ta.value=txt;document.body.appendChild(ta);ta.select();
+    try{document.execCommand('copy')?res():rej()}catch(e){rej(e)}ta.remove();
+  });
+}
+function addTeams(names){
+  var have={};S.teams.forEach(function(t){have[t.name.toLowerCase()]=1});
+  var added=0;
+  names.forEach(function(n){
+    n=String(n).trim().slice(0,40);
+    if(!n||have[n.toLowerCase()])return;
+    have[n.toLowerCase()]=1;S.teams.push({id:uid(),name:n});added++;
+  });
+  save();renderTeams();renderMatch();updateDerived();
+  return added;
+}
+
+/* ---------- calculations ---------- */
+function calc(){
+  var rows=S.teams.map(function(t){return {id:t.id,name:t.name,m:0,w:0,pp:0,k:0,tot:0}});
+  var map={};rows.forEach(function(r){map[r.id]=r});
+  S.matches.forEach(function(m){
+    for(var id in m.data){
+      var r=map[id];if(!r)continue;
+      var d=m.data[id];
+      var pos=parseInt(d.pos,10);var hasPos=pos>=1&&pos<=MAXPOS;
+      var hasK=d.kills!==''&&d.kills!=null&&!isNaN(parseInt(d.kills,10));
+      if(!hasPos&&!hasK)continue;
+      r.m++;
+      if(hasPos){r.pp+=Number(S.place[pos-1])||0;if(pos===1)r.w++}
+      if(hasK)r.k+=Math.max(0,parseInt(d.kills,10));
+    }
+  });
+  rows.forEach(function(r){r.tot=r.pp+r.k*(Number(S.kill)||0)});
+  rows.sort(function(a,b){return b.tot-a.tot||b.w-a.w||b.pp-a.pp||b.k-a.k||a.name.localeCompare(b.name)});
+  return rows;
+}
+
+/* ---------- render: settings ---------- */
+function renderSettings(){
+  $('#title').value=S.title;$('#stage').value=S.stage;$('#game').value=S.game;
+  $('#accent').value=S.accent;$('#kill').value=S.kill;
+  document.documentElement.style.setProperty('--ac',S.accent);
+  $('#placeGrid').innerHTML=S.place.map(function(v,i){
+    return '<label>#'+(i+1)+'<input type="number" min="0" step="0.5" data-p="'+i+'" value="'+esc(v)+'"></label>';
+  }).join('');
+}
+
+/* ---------- render: teams ---------- */
+function renderTeams(){
+  $('#teamCount').textContent=S.teams.length;
+  $('#teamList').innerHTML=S.teams.length?S.teams.map(function(t){
+    return '<span class="chip">'+esc(t.name)+'<button data-del="'+t.id+'" aria-label="Remove '+esc(t.name)+'">✕</button></span>';
+  }).join(''):'<span class="mut">Abhi koi team nahi hai.</span>';
+}
+
+/* ---------- render: match ---------- */
+function renderMatch(){
+  var tabs=$('#matchTabs'),body=$('#matchBody');
+  var html=S.matches.map(function(m,i){
+    return '<button data-m="'+i+'" class="'+(i===S.cur?'on':'')+'">Match '+(i+1)+'</button>';
+  }).join('');
+  html+='<button data-act="addMatch">+ Match</button>';
+  if(S.matches.length)html+='<button data-act="delMatch" style="color:var(--bad)">Delete this match</button>';
+  tabs.innerHTML=html;
+
+  if(!S.teams.length){body.innerHTML='<p class="mut">Pehle teams add karo.</p>';return}
+  if(!S.matches.length){body.innerHTML='<p class="mut">"+ Match" dabao aur Match 1 ke results bharo.</p>';return}
+  if(S.cur>=S.matches.length)S.cur=S.matches.length-1;
+  var m=S.matches[S.cur];
+  var rows=S.teams.map(function(t){
+    var d=m.data[t.id]||{};
+    return '<tr><td class="l">'+esc(t.name)+'</td>'+
+      '<td><input type="number" inputmode="numeric" min="1" max="'+MAXPOS+'" data-f="pos" data-t="'+t.id+'" value="'+esc(d.pos==null?'':d.pos)+'"></td>'+
+      '<td><input type="number" inputmode="numeric" min="0" data-f="kills" data-t="'+t.id+'" value="'+esc(d.kills==null?'':d.kills)+'"></td>'+
+      '<td class="tot" id="pts-'+t.id+'">–</td></tr>';
+  }).join('');
+  body.innerHTML='<table><thead><tr><th class="l">Team</th><th>Position</th><th>Kills</th><th>Points</th></tr></thead><tbody>'+rows+'</tbody></table>';
+}
+
+/* ---------- render: standings ---------- */
+function renderStand(){
+  var rows=calc();
+  if(!rows.length){$('#stand').innerHTML='<p class="mut">Teams add karne ke baad table yahan dikhega.</p>';return}
+  $('#stand').innerHTML='<table><thead><tr><th>#</th><th class="l">Team</th><th>M</th><th>WWCD</th><th>Place</th><th>Kills</th><th>Total</th></tr></thead><tbody>'+
+    rows.map(function(r,i){
+      return '<tr class="'+(i<3&&r.m?'top'+(i+1):'')+'"><td>'+(i+1)+'</td><td class="l">'+esc(r.name)+'</td><td>'+r.m+'</td><td>'+r.w+'</td><td>'+r.pp+'</td><td>'+r.k+'</td><td class="tot">'+r.tot+'</td></tr>';
+    }).join('')+'</tbody></table>';
+}
+
+/* ---------- derived updates (no re-render of inputs) ---------- */
+function updateDerived(){
+  var m=S.matches[S.cur];
+  if(m){
+    var seen={};
+    S.teams.forEach(function(t){var d=m.data[t.id]||{};var p=parseInt(d.pos,10);if(p)seen[p]=(seen[p]||0)+1});
+    S.teams.forEach(function(t){
+      var d=m.data[t.id]||{};var p=parseInt(d.pos,10);
+      var validPos=p>=1&&p<=MAXPOS;
+      var hasK=d.kills!==''&&d.kills!=null&&!isNaN(parseInt(d.kills,10));
+      var cell=document.getElementById('pts-'+t.id);
+      if(cell){
+        if(!validPos&&!hasK)cell.textContent='–';
+        else cell.textContent=(validPos?(Number(S.place[p-1])||0):0)+(hasK?Math.max(0,parseInt(d.kills,10)):0)*(Number(S.kill)||0);
+      }
+      var inp=document.querySelector('input[data-f="pos"][data-t="'+t.id+'"]');
+      if(inp)inp.classList.toggle('bad',!!p&&(!validPos||seen[p]>1));
+    });
+  }
+  renderStand();
+}
+
+/* ---------- events: point table ---------- */
+$('#title').addEventListener('input',function(e){S.title=e.target.value;save()});
+$('#stage').addEventListener('input',function(e){S.stage=e.target.value;save()});
+$('#accent').addEventListener('input',function(e){S.accent=e.target.value;document.documentElement.style.setProperty('--ac',S.accent);save()});
+$('#kill').addEventListener('input',function(e){S.kill=e.target.value===''?0:Number(e.target.value);save();updateDerived()});
+$('#game').addEventListener('change',function(e){
+  S.game=e.target.value;
+  if(S.game!=='custom'){S.place=pad(PRESETS[S.game].place);S.kill=PRESETS[S.game].kill}
+  save();renderSettings();updateDerived();
+});
+$('#placeGrid').addEventListener('input',function(e){
+  var i=e.target.getAttribute('data-p');if(i==null)return;
+  S.place[+i]=e.target.value===''?0:Number(e.target.value);
+  S.game='custom';$('#game').value='custom';
+  save();updateDerived();
+});
+function addOne(){
+  var inp=$('#teamName');var n=inp.value.trim();if(!n)return;
+  if(!addTeams([n]))flash('#ptMsg','Ye team pehle se hai.','err');else flash('#ptMsg','');
+  inp.value='';inp.focus();
+}
+$('#addTeam').addEventListener('click',addOne);
+$('#teamName').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();addOne()}});
+$('#addBulk').addEventListener('click',function(){
+  var n=addTeams($('#bulk').value.split(/\r?\n/));
+  $('#bulk').value='';flash('#ptMsg',n+' teams add hui.','ok');
+});
+$('#teamList').addEventListener('click',function(e){
+  var id=e.target.getAttribute('data-del');if(!id)return;
+  var t=S.teams.filter(function(x){return x.id===id})[0];
+  if(!t||!confirm('"'+t.name+'" ko hatana hai? Iske match results bhi hat jayenge.'))return;
+  S.teams=S.teams.filter(function(x){return x.id!==id});
+  S.matches.forEach(function(m){delete m.data[id]});
+  save();renderTeams();renderMatch();updateDerived();
+});
+$('#matchTabs').addEventListener('click',function(e){
+  var b=e.target.closest('button');if(!b)return;
+  if(b.hasAttribute('data-m')){S.cur=+b.getAttribute('data-m')}
+  else if(b.getAttribute('data-act')==='addMatch'){S.matches.push({data:{}});S.cur=S.matches.length-1}
+  else if(b.getAttribute('data-act')==='delMatch'){
+    if(!confirm('Match '+(S.cur+1)+' delete karna hai?'))return;
+    S.matches.splice(S.cur,1);S.cur=Math.max(0,S.cur-1);
+  }
+  save();renderMatch();updateDerived();
+});
+$('#matchBody').addEventListener('input',function(e){
+  var f=e.target.getAttribute('data-f'),t=e.target.getAttribute('data-t');
+  if(!f)return;
+  var m=S.matches[S.cur];if(!m)return;
+  if(!m.data[t])m.data[t]={pos:'',kills:''};
+  m.data[t][f]=e.target.value;
+  save();updateDerived();
+});
+$('#resetAll').addEventListener('click',function(){
+  if(!confirm('Teams aur saare match results delete ho jayenge. Pakka?'))return;
+  S.teams=[];S.matches=[];S.cur=0;save();renderTeams();renderMatch();updateDerived();
+});
+
+/* ---------- export ---------- */
+function standingsText(){
+  var rows=calc();
+  var out=['🏆 '+S.title+(S.stage?' — '+S.stage:''),''];
+  rows.forEach(function(r,i){
+    out.push((i+1)+'. '+r.name+' — '+r.tot+' pts ('+r.k+' kills'+(r.w?', '+r.w+' WWCD':'')+')');
+  });
+  return out.join('\n');
+}
+$('#copyTxt').addEventListener('click',function(){
+  if(!S.teams.length)return flash('#ptMsg','Pehle teams add karo.','err');
+  copyText(standingsText()).then(function(){flash('#ptMsg','Copy ho gaya. Ab WhatsApp mein paste karo.','ok')},function(){flash('#ptMsg','Copy nahi ho paya.','err')});
+});
+function fit(ctx,text,maxW){
+  if(ctx.measureText(text).width<=maxW)return text;
+  while(text.length>1&&ctx.measureText(text+'…').width>maxW)text=text.slice(0,-1);
+  return text+'…';
+}
+$('#dlPng').addEventListener('click',function(){
+  var rows=calc();
+  if(!rows.length)return flash('#ptMsg','Pehle teams add karo.','err');
+  var W=1080,HEAD=230,RH=62,FOOT=70,H=HEAD+RH*(rows.length+1)+FOOT;
+  var c=document.createElement('canvas');c.width=W;c.height=H;
+  var x=c.getContext('2d');
+  var g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#0b0a10');g.addColorStop(1,'#1c1830');
+  x.fillStyle=g;x.fillRect(0,0,W,H);
+  var ac=S.accent,F='system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif';
+  x.fillStyle=ac;x.fillRect(0,0,W,10);
+  x.textBaseline='middle';x.textAlign='center';
+  x.fillStyle='#fff';x.font='bold 48px '+F;x.fillText(fit(x,S.title.toUpperCase(),W-80),W/2,90);
+  x.fillStyle=ac;x.font='600 28px '+F;x.fillText(fit(x,(S.stage||'Standings').toUpperCase()+' · POINT TABLE',W-80),W/2,148);
+  var cols={rank:60,team:110,m:650,w:735,pp:825,k:915,tot:1010};
+  var y=HEAD;
+  x.fillStyle=ac;x.fillRect(30,y,W-60,RH-8);
+  x.fillStyle='#111';x.font='bold 22px '+F;
+  x.textAlign='center';x.fillText('#',cols.rank,y+(RH-8)/2);
+  x.textAlign='left';x.fillText('TEAM',cols.team,y+(RH-8)/2);
+  x.textAlign='center';
+  [['M',cols.m],['WWCD',cols.w],['PLACE',cols.pp],['KILLS',cols.k],['TOTAL',cols.tot]].forEach(function(h){x.fillText(h[0],h[1],y+(RH-8)/2)});
+  var medals=['#ffd24a','#c9cfd8','#d08a4e'];
+  rows.forEach(function(r,i){
+    var ry=HEAD+RH*(i+1);
+    x.fillStyle=i%2?'rgba(255,255,255,.03)':'rgba(255,255,255,.07)';x.fillRect(30,ry,W-60,RH-8);
+    if(i<3&&r.m){x.fillStyle=medals[i];x.fillRect(30,ry,8,RH-8)}
+    var cy=ry+(RH-8)/2;
+    x.fillStyle='#fff';x.font='bold 26px '+F;x.textAlign='center';x.fillText(String(i+1),cols.rank,cy);
+    x.font='600 26px '+F;x.textAlign='left';x.fillText(fit(x,r.name,500),cols.team,cy);
+    x.textAlign='center';x.font='24px '+F;
+    x.fillText(String(r.m),cols.m,cy);x.fillText(String(r.w),cols.w,cy);x.fillText(String(r.pp),cols.pp,cy);x.fillText(String(r.k),cols.k,cy);
+    x.fillStyle=ac;x.font='bold 28px '+F;x.fillText(String(r.tot),cols.tot,cy);
+  });
+  x.fillStyle='rgba(255,255,255,.4)';x.font='20px '+F;x.textAlign='center';
+  x.fillText('Kill pts: '+S.kill+' · Placement: '+S.place.slice(0,10).join('/'),W/2,H-34);
+  c.toBlob(function(b){
+    if(!b)return flash('#ptMsg','Image nahi ban payi.','err');
+    var a=document.createElement('a');a.href=URL.createObjectURL(b);
+    a.download=(S.title||'point-table').replace(/[^\w-]+/g,'_')+'_'+(S.stage||'table').replace(/[^\w-]+/g,'_')+'.png';
+    document.body.appendChild(a);a.click();a.remove();
+    setTimeout(function(){URL.revokeObjectURL(a.href)},2000);
+    flash('#ptMsg','Image download ho gayi.','ok');
+  },'image/png');
+});
+
+/* ---------- registration (organizer) ---------- */
+function baseUrl(){return location.href.split('#')[0].split('?')[0]}
+function buildLink(){
+  var q=new URLSearchParams();
+  q.set('r','1');q.set('t',S.title);q.set('g',S.game);q.set('s',S.slots);
+  if(S.endpoint)q.set('ep',S.endpoint);
+  return baseUrl()+'?'+q.toString();
+}
+function renderReg(){
+  $('#endpoint').value=S.endpoint;$('#slots').value=S.slots;
+  $('#shareLink').value=buildLink();
+  var ok=!S.endpoint||EP_OK.test(S.endpoint);
+  flash('#linkMsg',!S.endpoint?'Apps Script URL abhi set nahi hai. Bina URL ke teams ka data aap tak nahi pahunchega.':(ok?'':'URL sahi nahi lag raha. Ye https://script.google.com/macros/s/.../exec jaisa hona chahiye.'),(!ok||!S.endpoint)?'err':'');
+  var has=S.subs.length>0;$('#localCard').hidden=!has;
+  if(has){
+    $('#localTbl').innerHTML='<thead><tr><th class="l">Team</th><th class="l">Captain</th><th class="l">WhatsApp</th></tr></thead><tbody>'+
+      S.subs.map(function(s){return '<tr><td class="l">'+esc(s.team)+'</td><td class="l">'+esc(s.captain)+'</td><td class="l">'+esc(s.phone)+'</td></tr>'}).join('')+'</tbody>';
+  }
+}
+$('#endpoint').addEventListener('input',function(e){S.endpoint=e.target.value.trim();save();renderReg()});
+$('#slots').addEventListener('input',function(e){S.slots=Math.max(1,parseInt(e.target.value,10)||16);save();renderReg()});
+$('#copyLink').addEventListener('click',function(){
+  renderReg();
+  copyText($('#shareLink').value).then(function(){flash('#linkMsg','Link copy ho gaya.','ok')},function(){flash('#linkMsg','Copy nahi hua, link select karke copy karo.','err')});
+});
+$('#openLink').addEventListener('click',function(){window.open($('#shareLink').value,'_blank','noopener')});
+$('#loadSheet').addEventListener('click',function(){
+  if(!EP_OK.test(S.endpoint))return flash('#loadMsg','Pehle sahi Apps Script URL daalo.','err');
+  flash('#loadMsg','Load ho raha hai…');
+  fetch(S.endpoint).then(function(r){return r.json()}).then(function(j){
+    var names=(j&&j.teams)||[];
+    var n=addTeams(names.filter(function(x){return typeof x==='string'}));
+    flash('#loadMsg',names.length+' registrations mili, '+n+' nayi teams Point Table mein add hui.','ok');
+  }).catch(function(){flash('#loadMsg','Load nahi ho paya. Apps Script ko "Anyone" access ke saath deploy kiya hai?','err')});
+});
+$('#localToTeams').addEventListener('click',function(){
+  var n=addTeams(S.subs.map(function(s){return s.team}));
+  flash('#loadMsg',n+' teams add hui.','ok');
+});
+$('#localClear').addEventListener('click',function(){
+  if(!confirm('Saved registrations clear karni hain?'))return;
+  S.subs=[];save();renderReg();
+});
+
+/* ---------- public form ---------- */
+var Q=new URLSearchParams(location.search);
+var PUBLIC=Q.has('r');
+function initPublic(){
+  $('#tabs').hidden=true;$('#pt').hidden=true;$('#reg').hidden=true;$('#pub').hidden=false;
+  var title=(Q.get('t')||'Tournament').slice(0,60);
+  var game=Q.get('g')||'bgmi';
+  var slots=parseInt(Q.get('s'),10);
+  var ep=Q.get('ep')||'';
+  document.title='Register · '+title;
+  $('#appTitle').textContent='🏆 '+title;
+  $('#pubTitle').textContent=title;
+  if(slots>0)$('#pubSlots').textContent='Total slots: '+slots;
+  var idLabel=game==='ff'?'Free Fire UID':(game==='bgmi'?'BGMI ID':'Game ID');
+  var h='';
+  for(var i=1;i<=5;i++){
+    var sub=i===5;
+    h+='<div class="plr"><label>'+(sub?'Substitute name (optional)':'Player '+i+' name *')+'<input name="n'+i+'" maxlength="40"'+(sub?'':' required')+'></label>'+
+       '<label>'+(sub?'Substitute ':'Player '+i+' ')+idLabel+(sub?' (optional)':' *')+'<input name="i'+i+'" maxlength="20" inputmode="numeric"'+(sub?'':' required')+'></label></div>';
+  }
+  $('#plrs').innerHTML=h;
+  $('#regForm').addEventListener('submit',function(ev){
+    ev.preventDefault();
+    var f=ev.target;var v=function(n){return f.elements[n].value.trim()};
+    var payload={tournament:title,game:game,team:v('team'),captain:v('captain'),phone:v('phone'),
+      players:[1,2,3,4].map(function(i){return {ign:v('n'+i),id:v('i'+i)}}),
+      sub:{ign:v('n5'),id:v('i5')}};
+    var btn=$('#submitBtn');btn.disabled=true;
+    if(EP_OK.test(ep)){
+      fetch(ep,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(payload)})
+        .then(function(){flash('#pubMsg','Registration ho gaya ✅ Organizer aapse WhatsApp par contact karega.','ok');f.reset();btn.disabled=false})
+        .catch(function(){flash('#pubMsg','Submit nahi ho paya. Internet check karke dobara try karo.','err');btn.disabled=false});
+    }else{
+      S.subs.push(payload);save();
+      flash('#pubMsg','Form abhi organizer ki sheet se connected nahi hai, isliye data sirf is device par save hua. Organizer ko batao.','err');
+      btn.disabled=false;
+    }
+  });
+}
+
+/* ---------- tabs + init ---------- */
+$('#tabs').addEventListener('click',function(e){
+  var b=e.target.closest('button');if(!b)return;
+  var t=b.getAttribute('data-tab');
+  Array.prototype.forEach.call($('#tabs').children,function(x){x.classList.toggle('on',x===b)});
+  $('#pt').hidden=t!=='pt';$('#reg').hidden=t!=='reg';
+  if(t==='reg')renderReg();
+});
+
+if(PUBLIC){initPublic()}
+else{renderSettings();renderTeams();renderMatch();updateDerived()}
+})();
+</script>
+</body>
+</html>
