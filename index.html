@@ -354,7 +354,7 @@ const matchCount=d=>new Set(d.matchData.filter(m=>m.position>0||m.kills>0).map(m
 const S={view:'home',regs:[],join:null,rt:'p',events:[],designs:[],sel:new Set(),selMode:false,openKey:null,designKey:'default-blue'};
 try{const k=localStorage.getItem('ts_design');if(k)S.designKey=k}catch(e){}
 const evByKey=k=>S.events.find(e=>e.key===k);
-const nameTaken=n=>S.events.some(e=>e.data.tournament.name===n);
+const nameTaken=n=>S.events.some(e=>norm(e.data.tournament.name)===norm(n));
 function uniqueName(base){let n=base,i=2;while(nameTaken(n))n=base+' ('+(i++)+')';return n.slice(0,60)}
 async function saveEvent(data,key){
   const rec={key:key||uid(),data,savedAt:Date.now()};
@@ -366,12 +366,11 @@ async function saveEvent(data,key){
 }
 /* name conflict -> 'replace' | 'both' | 'skip' */
 async function resolveConflict(data){
-  const ex=S.events.find(e=>e.data.tournament.name===data.tournament.name);
+  const ex=S.events.find(e=>norm(e.data.tournament.name)===norm(data.tournament.name));
   if(!ex)return{data,key:null};
-  const r=await modal({title:'This event already exists',body:h('p',{text:'An event named "'+data.tournament.name+'" is already saved. What would you like to do?'}),actions:[
-    {label:'Skip',value:'skip'},{label:'Keep both',value:'both'},{label:'Replace',kind:'primary',value:'replace'}]});
+  const r=await modal({title:'Name already used',body:h('p',{text:'A tournament named "'+data.tournament.name+'" already exists. Two tournaments cannot have the same name. Replace the old one, or skip this one.'}),actions:[
+    {label:'Skip',value:'skip'},{label:'Replace',kind:'primary',value:'replace'}]});
   if(r==='replace')return{data,key:ex.key};
-  if(r==='both'){renameData(data,uniqueName(data.tournament.name));return{data,key:null}}
   return null;
 }
 
@@ -636,11 +635,11 @@ async function doMerge(keys){
       h('div',{class:'dlist'},pairs.map((p,i)=>h('label',{class:'chk'},boxes[i],h('span',null,p.a,' (',list[p.i].tournament.name,') = ',p.b,' (',list[p.j].tournament.name,')'))))):null
   ];
   const r=await modal({title:'Merge events',body,actions:[{label:'Cancel',value:null},{label:'Merge',kind:'primary',
-    validate:()=>{if(!nameIn.value.trim()){toast('Enter a name','err');nameIn.focus();return false}return true},
+    validate:()=>{if(!nameIn.value.trim()){toast('Enter a name','err');nameIn.focus();return false}if(nameTaken(nameIn.value.trim())){toast('This name is already used. Enter a different name','err');nameIn.focus();return false}return true},
     value:()=>({name:nameIn.value.trim().slice(0,60),on:boxes.map(c=>c.checked)})}]});
   if(!r)return;
   pairs.forEach((p,i)=>p.on=r.on[i]);
-  const merged=mergeData(list,uniqueName(r.name),pairs);
+  const merged=mergeData(list,r.name,pairs);
   await saveEvent(merged);
   S.sel.clear();S.selMode=false;render(true);window.scrollTo(0,0);
   toast('Merged: '+merged.teamEntities.length+' teams, '+matchCount(merged)+' matches','ok');
@@ -889,6 +888,8 @@ const b2u=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f
 const enc=o=>{const u=new TextEncoder().encode(JSON.stringify(o));let s='';u.forEach(c=>s+=String.fromCharCode(c));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
 const dec=t=>{const s=atob(t.replace(/-/g,'+').replace(/_/g,'/'));return JSON.parse(new TextDecoder().decode(Uint8Array.from(s,c=>c.charCodeAt(0))))};
 const rByKey=k=>S.regs.find(r=>r.key===k);
+const regNameTaken=(n,key)=>S.regs.some(x=>x.key!==key&&norm(x.n)===norm(n));
+function copyName(n){let b=n+' (copy)',i=2;while(regNameTaken(b))b=n+' (copy '+(i++)+')';return b}
 const closeAt=r=>{const c=r.cx||'s',v=c==='s'?r.at:c==='m'?'':c;return v?Date.parse(v):Infinity};
 const isPrev=r=>r.st==='Closed'||closeAt(r)<Date.now();
 const filled=r=>r.T.filter(t=>t.k).length,slotOf=(r,k)=>r.T.find(t=>t.k===k);
@@ -900,16 +901,24 @@ const shortGet=u=>{try{return JSON.parse(localStorage.getItem('ts_short')||'{}')
 async function shortUrl(u){
   const g=shortGet(u);if(g)return g;
   for(const b of['https://is.gd/create.php?format=json&url=','https://v.gd/create.php?format=json&url=']){
-    try{const r=await fetch(b+encodeURIComponent(u)),j=await r.json();
+    try{const ac=new AbortController(),to=setTimeout(()=>ac.abort(),6000);const r=await fetch(b+encodeURIComponent(u),{signal:ac.signal});clearTimeout(to);const j=await r.json();
       if(j&&j.shorturl){try{const c=JSON.parse(localStorage.getItem('ts_short')||'{}'),k=Object.keys(c);if(k.length>40)delete c[k[0]];c[u]=j.shorturl;localStorage.setItem('ts_short',JSON.stringify(c))}catch(e){}return j.shorturl}}catch(e){}
   }
   return u;
 }
 function shortRow(r,link){let cur=shortGet(link)||link;const sp=h('span',{text:shortGet(link)||'Making short link…'});
   if(!shortGet(link))shortUrl(link).then(s=>{cur=s;sp.textContent=s});
-  return h('div',null,h('div',{class:'lk'},svg(I.link,'sico'),sp,h('button',{type:'button','aria-label':'Copy link',onclick:()=>copyT(cur,'Link copied')},svg(I.copy,'sico')),h('button',{type:'button','aria-label':'Share link',onclick:()=>shareText(r.n+' registration',cur)},svg(I.share,'sico'))),h('button',{class:'btn ghost sm',type:'button',style:'margin-top:6px',onclick:()=>copyT(link,'Direct link copied')},'Copy direct link (if short link does not open)'))}
+  return h('div',null,h('div',{class:'lk'},svg(I.link,'sico'),sp,h('button',{type:'button','aria-label':'Copy link',onclick:()=>copyT(cur,'Link copied')},svg(I.copy,'sico')),h('button',{type:'button','aria-label':'Share link',onclick:()=>shareText(r.n+' registration',cur)},svg(I.share,'sico'))),h('button',{class:'btn ghost sm',type:'button',style:'margin-top:6px',onclick:()=>copyT(link,'Direct link copied')},'Copy direct link (if short link does not open)'),h('button',{class:'btn ghost sm',type:'button',style:'margin:6px 0 0 6px',onclick:setBase},'App link'),appBase()?null:h('small',{class:'warn',style:'display:block;margin-top:6px',text:'Yeh app file ya preview se khuli hai, isliye is link ko dusre log open nahi kar payenge. App ko hosting par upload karke uska https link "App link" me set karo.'}))}
 function nextFree(r){const lo=loS(r),hi=hiS(r),f=Math.min(hi,Math.max(lo,r.first||lo));for(let k=f;k<=hi;k++)if(!slotOf(r,k))return k;for(let k=lo;k<f;k++)if(!slotOf(r,k))return k;return 0}
-const joinLink=r=>(r.sb||sheetBase())?location.href.split('#')[0]+'#j='+sidOf(r.sb||sheetBase())+'.'+r.key:location.href.split('#')[0]+'#join='+enc(toJ(r));
+const appBase=()=>{try{const b=(localStorage.getItem('ts_base')||'').trim();if(/^https?:\/\/[^\s#?]+$/i.test(b))return b}catch(e){}return /^https?:$/.test(location.protocol)?location.origin+location.pathname:''};
+const linkBase=()=>appBase()||location.href.split('#')[0];
+const linkJ=r=>{const j=toJ(r),o={};for(const k in j){const v=j[k];if(v===''||v===0||v==null||(Array.isArray(v)&&!v.length))continue;if((k==='kd'&&v==='scrims')||(k==='dm'&&v==='m')||(k==='cx'&&v==='s')||((k==='sl0'||k==='s')&&v===1))continue;o[k]=v}return o};
+const joinLink=r=>(r.sb||sheetBase())?linkBase()+'#j='+sidOf(r.sb||sheetBase())+'.'+r.key:linkBase()+'#join='+enc(linkJ(r));
+async function setBase(){
+  const u=h('input',{type:'text',inputmode:'url',placeholder:'https://yoursite.com/index.html',value:appBase()});
+  const v=await modal({title:'App link',body:[h('p',{class:'hint',text:'Jis https link par yeh app upload hai woh daalo. Players isi link se registration kholenge.'}),h('label',null,'App link',u)],actions:[{label:'Cancel',value:null},{label:'Save',kind:'primary',validate:()=>{if(!/^https?:\/\/[^\s]+$/i.test(u.value.trim())){toast('Enter a full https:// link','err');return false}return true},value:()=>u.value.trim().split('#')[0].split('?')[0]}]});
+  if(v){try{localStorage.setItem('ts_base',v)}catch(e){}render();toast('App link saved','ok')}
+}
 async function copyT(t,m){try{await navigator.clipboard.writeText(t);toast(m||'Copied','ok')}catch(e){toast('Could not copy','err')}}
 async function shareText(title,text){if(navigator.share){try{await navigator.share({title,text})}catch(e){}}else copyT(text)}
 const avatar=(t,sz)=>h('span',{class:'badge',style:'flex:0 0 '+sz+'px;height:'+sz+'px;overflow:hidden;font-size:15px'},t.l||t.logo?h('img',{src:t.l||t.logo,alt:'',style:'width:100%;height:100%;object-fit:cover'}):(t.n[0]||'?').toUpperCase());
@@ -1041,6 +1050,7 @@ function viewRegNew(r0){
     sec('What teams will fill'),h('div',{class:'fc'},sumEl,h('button',{class:'btn ghost wide',type:'button',onclick:()=>showPreview(cfg())},'Preview player form')),
     h('button',{class:'btn primary wide',style:'min-height:54px;font-size:16px;border-radius:16px;margin-top:8px',type:'button',onclick:async()=>{
       const r=cfg();if(!r.n){toast('Enter the event name','err');name.focus();return}
+      if(regNameTaken(r.n,r.key)){toast('A registration named "'+r.n+'" already exists. Use a different name','err');name.focus();return}
       if(r.sl0>r.sl1){toast('Start slot must not be after end slot','err');return}r.N=r.sl1-r.sl0+1;
       const nd=dig(num.value,12);if(!nd||nd.length<6||(cc.value==='+91'&&nd.length!==10)){toast(cc.value==='+91'?'Enter a 10-digit WhatsApp number':'Enter a valid WhatsApp number','err');num.focus();return}
       if(E){if(r0.T.some(t=>t.k&&(t.k>r.sl1||t.k<r.sl0))){toast('Some teams hold slots outside this range. Move them first.','err');return}
@@ -1063,7 +1073,8 @@ function viewRegManage(){
   if(S.rt==='s')body=[h('div',{style:'display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px'},h('span',{class:'hint',text:'Tap a slot to assign, move or remove. 🔒 slots are locked'}),h('span',{class:'hint',style:'display:flex;align-items:center;gap:8px'},'First slot',stp(-1),h('b',{text:String(r.first)}),stp(1))),
     h('div',{class:'grid'},Array.from({length:hiS(r)},(_,i)=>{const k=i+1,t=slotOf(r,k),lk=!inR(r,k);return h('button',{class:'sl'+(t?' full':'')+(lk?' lock':''),type:'button',onclick:()=>lk?toast('Slot '+k+' is locked','err'):slotMenu(r,k)},(lk?'🔒 ':'')+String(k)+(r.kind==='tournament'&&r.gs?' · '+String.fromCharCode(64+Math.ceil(k/r.gs)):''),t?(t.logo?h('img',{src:t.logo,alt:''}):h('small',{text:t.n.slice(0,8)})):null)}))];
   else if(S.rt==='d'){const tabs=[['table','Table']].concat(r.maps.map(m=>[m,m])),cur=tabs.some(t=>t[0]===S.pk)?S.pk:'table';
-    body=(r.maps.length?[]:[h('p',{class:'hint',style:'margin-bottom:10px',text:'Turn on Drop locations in Edit to get map posters.'})]).concat(posterPane(r,tabs,cur,k=>{S.pk=k;render()},k=>k==='table'?posterTable(r,true):posterMap(r,k),k=>'drop_'+k.toLowerCase())).concat([h('button',{class:'btn ghost wide',style:'margin-top:10px',type:'button',onclick:()=>saveAll(r,[['drop_table',()=>posterTable(r,true)]].concat(r.maps.map(m=>['drop_'+m.toLowerCase(),()=>posterMap(r,m)])))},'Save all drop posters'),pcBtn(r)])}
+     const dmode=S.dmode==='l'?'l':'n',dsfx=dmode==='l'?'_logo':'_slot',mseg=cur==='table'?null:h('div',{class:'seg',style:'margin-top:8px'},[['n','Slot number'],['l','With logo']].map(k=>h('button',{type:'button',class:k[0]===dmode?'on':'',onclick:()=>{S.dmode=k[0];render()}},k[1])));
+    body=(r.maps.length?[]:[h('p',{class:'hint',style:'margin-bottom:10px',text:'Turn on Drop locations in Edit to get map posters.'})]).concat(posterPane(r,tabs,cur,k=>{S.pk=k;render()},k=>k==='table'?posterTable(r,true):posterMap(r,k,dmode),k=>'drop_'+k.toLowerCase()+(k==='table'?'':dsfx),mseg)).concat([h('button',{class:'btn ghost wide',style:'margin-top:10px',type:'button',onclick:()=>saveAll(r,[['drop_table',()=>posterTable(r,true)]].concat(r.maps.map(m=>['drop_'+m.toLowerCase()+dsfx,()=>posterMap(r,m,dmode)])))},'Save all drop posters'),pcBtn(r)])}
   else if(S.rt==='l'){const tabs=[['logo','With logo'],['simple','Simple']],cur=S.sk==='simple'?'simple':'logo';
     body=posterPane(r,tabs,cur,k=>{S.sk=k;render()},k=>k==='logo'?posterLogo(r):posterTable(r,false),k=>'slotlist_'+k).concat([h('button',{class:'btn ghost wide',style:'margin-top:10px',type:'button',onclick:()=>saveAll(r,[['slotlist_logo',()=>posterLogo(r)],['slotlist_simple',()=>posterTable(r,false)]])},'Save both slot lists'),pcBtn(r)])}
   else body=pend.length?pend.map(t=>teamRow(t,[h('button',{class:'btn ok sm',type:'button',onclick:()=>approve(r,t)},'Approve'),h('button',{class:'btn danger sm',type:'button',onclick:()=>removeTeam(r,t)},'Remove')])):[h('div',{class:'empty'},h('span',{text:'No pending registrations'}))];
@@ -1124,12 +1135,12 @@ async function posterTable(r,withMaps){
   await footer(c,W,H-45,r,'#6f7794');
   return cv;
 }
-async function posterMap(r,m){
+async function posterMap(r,m,mode){
   const ap=listed(r).filter(t=>t.d&&t.d[m]),img=await loadImg(MAPIMG[m]),W=1080,P=40,SZ=1000,top=230,H=top+SZ+90,[cv,c]=mkCv(W,H);
   await thBack(c,W,H);
   heading(c,W,'DROP LIST',(r.pt||r.n||'').toUpperCase()+' · '+m.toUpperCase());
   if(img)c.drawImage(img,P,top,SZ,SZ);else{c.fillStyle='#1b1f31';c.fillRect(P,top,SZ,SZ)}
-  const lg=new Map();for(const t of ap)lg.set(t,await loadImg(t.logo));
+  const lg=new Map();if(mode==='l')for(const t of ap)lg.set(t,await loadImg(t.logo));
   const g={};ap.forEach(t=>(g[t.d[m]]=g[t.d[m]]||[]).push(t));
   const pos=MAPPOS[m]||{},S0=46,GP=6;
   Object.keys(g).forEach(loc=>{const q=pos[loc];if(!q)return;
@@ -1175,14 +1186,14 @@ async function posterLogo(r){
 await footer(c,W,H-40,r,'rgba(255,255,255,.75)');
   return cv;
 }
-function posterPane(r,tabs,cur,pick,draw,fn){
+function posterPane(r,tabs,cur,pick,draw,fn,extra){
   let cv=null;const box=h('div',{class:'pcv'},h('p',{class:'hint',text:'Preparing poster…'}));
   draw(cur).then(x=>{cv=x;cv.className='prev';box.replaceChildren(cv)}).catch(()=>box.replaceChildren(h('p',{class:'warn',text:'Could not draw the poster'})));
   const blob=()=>new Promise(res=>cv?cv.toBlob(res,'image/png'):res(null)),nm=safeFile(r.n)+'_'+fn(cur)+'.png';
   const save=async()=>{const b=await blob();if(!b){toast('Poster is still loading');return}download(b,nm);toast('Saved','ok')};
   const share=async()=>{const b=await blob();if(!b){toast('Poster is still loading');return}const f=new File([b],nm,{type:'image/png'});
     if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:r.n})}catch(e){}}else{download(b,nm);toast('Saved. Share it from your gallery')}};
-  return[themeBar(),h('div',{class:'seg'},tabs.map(t=>h('button',{type:'button',class:t[0]===cur?'on':'',onclick:()=>pick(t[0])},t[1]))),box,h('div',{class:'two',style:'margin-top:12px'},h('button',{class:'btn ghost',type:'button',onclick:save},'Save'),h('button',{class:'btn primary',type:'button',onclick:share},'Share'))];
+  return[themeBar(),h('div',{class:'seg'},tabs.map(t=>h('button',{type:'button',class:t[0]===cur?'on':'',onclick:()=>pick(t[0])},t[1]))),extra||null,box,h('div',{class:'two',style:'margin-top:12px'},h('button',{class:'btn ghost',type:'button',onclick:save},'Save'),h('button',{class:'btn primary',type:'button',onclick:share},'Share'))];
 }
 
 /* ---- notify, backup, duplicate, bulk ---- */
@@ -1206,7 +1217,7 @@ async function notifyTeam(r,t){
   const w=window.open(u,'_blank');t.nt=Date.now();await saveReg(r);if(!w)location.href=u;else render();
 }
 async function approveAll(r){const p=r.T.filter(t=>!t.k);let n=0;for(const t of p){const k=nextFree(r);if(!k)break;t.k=k;n++}await saveReg(r);render();toast(n+' team'+(n===1?'':'s')+' approved'+(n<p.length?'. Slots are full.':''),n?'ok':'err')}
-async function dupReg(r){const c=JSON.parse(JSON.stringify(r));Object.assign(c,{key:uid(),n:cl(r.n+' (copy)',60),T:[],st:'Open',first:1,at:'',op:'',cx:r.cx==='m'?'m':'s',sc:(r.sc||[]).map(x=>Object.assign({},x,{at:''})),created:Date.now()});await saveReg(c);toast('Duplicated. Update the name and date.','ok');go('redit',c.key)}
+async function dupReg(r){const c=JSON.parse(JSON.stringify(r));Object.assign(c,{key:uid(),n:cl(copyName(r.n),60),T:[],st:'Open',first:1,at:'',op:'',cx:r.cx==='m'?'m':'s',sc:(r.sc||[]).map(x=>Object.assign({},x,{at:''})),created:Date.now()});await saveReg(c);toast('Duplicated. Update the name and date.','ok');go('redit',c.key)}
 function cleanReg(o){
   if(!o||typeof o.key!=='string'||typeof o.n!=='string'||!Array.isArray(o.T))return null;
   const j=cleanJ(toJ(o));if(!j)return null;
@@ -1222,7 +1233,7 @@ function backupRegs(){if(!S.regs.length){toast('Nothing to back up yet','err');r
 function restoreRegs(){
   const f=h('input',{type:'file',accept:'.json,application/json',style:'display:none',onchange:async e=>{
     const file=e.target.files[0];f.remove();if(!file)return;let n=0;
-    try{const o=JSON.parse(await file.text()),list=Array.isArray(o)?o:(o&&o.regs);if(!Array.isArray(list))throw 0;for(const x of list){const r=cleanReg(x);if(r){await saveReg(r);n++}}}
+    try{const o=JSON.parse(await file.text()),list=Array.isArray(o)?o:(o&&o.regs);if(!Array.isArray(list))throw 0;for(const x of list){const r=cleanReg(x);if(r){if(regNameTaken(r.n,r.key)){let i=2;const b0=r.n.slice(0,54);while(regNameTaken(b0+' ('+i+')',r.key))i++;r.n=b0+' ('+i+')'}await saveReg(r);n++}}}
     catch(err){toast('This is not a valid backup file','err');return}
     S.regs.sort((a,b)=>b.created-a.created);render();toast(n+' registration'+(n===1?'':'s')+' restored',n?'ok':'err')}});
   document.body.append(f);f.click();
@@ -1322,7 +1333,8 @@ async function exportPC(r){
 async function makeTable(r){
   const ap=r.T.filter(t=>t.k).sort((a,b)=>a.k-b.k);
   if(!ap.length){toast('Approve some teams first','err');return}
-  const name=uniqueName(r.n);
+  if(nameTaken(r.n)){toast('A point table named "'+r.n+'" already exists. Rename this registration or delete the old table first','err');return}
+  const name=r.n;
   const data={tournament:{name,roundRobinGroups:[],killPoint:1,isCached:false,isMerged:false,timestamp:Date.now()},teamEntities:ap.map((t,i)=>({name:cl(t.n,80),tournamentName:name,slotNumber:t.k,tag:cl(t.tag,20),id:i+1})),players:[],pointSystemEntity:pointRows(PRESETS[r.g==='Free Fire'?'ff':'bgmi'].pts,name,1),matchData:[],eventDetails:{primaryKey:name,eventName:name,organiserName:'',subName:'',socialMedias:[{type:'Instagram',link:''}],updatedAt:Date.now()},teamLogosCount:0,playerLogosCount:0};
   await saveEvent(data);toast('Point table created with '+ap.length+' teams','ok');go('home');
 }
@@ -1422,7 +1434,7 @@ function joinDone(j,o,code,live,x){
     h('p',{class:'hint',style:'text-align:center',text:live?'Your registration is sent to the organizer. Open this page again to see your slot status.':'Last step: send your team code to the organizer. Your slot is confirmed once they approve it.'}),
     card,cdRow,
     h('div',{class:'lk'},svg(I.link,'sico'),sp,h('button',{type:'button','aria-label':'Copy',onclick:()=>copyT(live?cur:code,live?'Link copied':'Code copied')},svg(I.copy,'sico'))),
-    h('div',{class:'two'},sb('wa','WhatsApp','#25d366',wa),sb('tg','Telegram','#2aabee',()=>window.open('https://t.me/share/url?url='+encodeURIComponent(location.href.split('#')[0])+'&text='+encodeURIComponent(msg()),'_blank')),sb('copy',live?'Copy link':'Copy code','#3a4a7a',()=>copyT(live?cur:code,live?'Link copied':'Code copied')),sb('more','More','#3a4a7a',()=>shareText('Team code',msg())))].filter(Boolean),
+    h('div',{class:'two'},sb('wa','WhatsApp','#25d366',wa),sb('tg','Telegram','#2aabee',()=>window.open('https://t.me/share/url?url='+encodeURIComponent(linkBase())+'&text='+encodeURIComponent(msg()),'_blank')),sb('copy',live?'Copy link':'Copy code','#3a4a7a',()=>copyT(live?cur:code,live?'Link copied':'Code copied')),sb('more','More','#3a4a7a',()=>shareText('Team code',msg())))].filter(Boolean),
     actions:[{label:'Done',kind:'primary',value:true}]});
 }
 
@@ -1460,7 +1472,7 @@ async function importAdmin(sid,key,tok){
 async function adminLink(r){
   if(!(r.sb||sheetBase())){toast('Connect Google Sheet first','err');return}
   try{await pushNow(r)}catch(e){toast(e.message,'err');return}
-  const u=location.href.split('#')[0]+'#a='+sidOf(r.sb||sheetBase())+'.'+r.key+'.'+r.tok;
+  const u=linkBase()+'#a='+sidOf(r.sb||sheetBase())+'.'+r.key+'.'+r.tok;
   const v=await modal({title:'Admin link',body:[h('p',{class:'hint',text:'Send this link to your friend. When they open it they become an admin of this registration. Teams, slots, drops, edits and Notify stay in sync for both of you, even when you are offline. Anyone with this link can manage the registration, so share it only with people you trust.'}),h('div',{class:'lk'},h('span',{text:u}),h('button',{type:'button','aria-label':'Copy',onclick:()=>copyT(u,'Admin link copied')},svg(I.copy,'sico')))],actions:[{label:'Close',value:null},{label:'Share',kind:'primary',value:()=>'share'}]});
   if(v==='share')shareText(r.n+' admin link',u);
 }
