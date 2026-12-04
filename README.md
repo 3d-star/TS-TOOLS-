@@ -1,72 +1,75 @@
-# Tournament Tools
+# TS Tools
 
-Ek hi `index.html` file mein do tools:
+Esports tournament / scrims ke liye registration, slot list, drop list aur point table tool. Ek hi `index.html` file hai, koi server ya install nahi chahiye.
 
-- **Point Table**: BGMI (default), Free Fire ya custom points ke saath teams ke match results bharo. Table apne aap ban jata hai. PNG download ya WhatsApp text copy kar sakte ho.
-- **Registration**: teams ke liye form link. Data aapki Google Sheet mein jata hai.
+## Files
+- `index.html`: poora app
+- `README.md`: ye file
 
-## GitHub Pages par daalna
+## Upload kaise kare
+1. `index.html` ko kisi bhi free hosting par daalo (GitHub Pages, Netlify, Cloudflare Pages).
+2. Jo https link mile use **Chrome** me kholo. Opera Mini Extreme mode me ye app nahi chalega.
+3. Teams ko bhi isi page ka registration link dena hai (neeche dekho).
 
-1. GitHub par naya repository banao (jaise `tournament-tools`).
-2. **Add file → Upload files** se `index.html` upload karo aur commit karo.
-3. **Settings → Pages** kholo. Source mein **Deploy from a branch**, branch `main` aur folder `/ (root)` chuno, phir Save.
-4. 1-2 minute baad site `https://<aapka-username>.github.io/tournament-tools/` par chalu ho jayegi.
+Download me `.bin` aaye to file ka naam badal kar `index.html` kar do.
 
-## Registration ke liye Google Sheet setup (ek baar)
+## Google Sheet connect (live registration ke liye, ek baar)
+1. sheets.google.com par naya blank sheet banao.
+2. Extensions > Apps Script kholo, purana code hata do.
+3. App me Registration page par **How to connect** > **Copy script code**, aur editor me paste karke Save karo.
+4. Deploy > New deployment > Web app.
+   - Execute as: **Me**
+   - Who has access: **Anyone**
+5. Authorise karo. "App not verified" aaye to Advanced > Go to ... > Allow.
+6. Web app URL copy karo (`.../exec` par khatam hota hai).
+7. App me Registration page par **Connect Google Sheet** dabao, URL paste karo, Test connection, phir Save.
 
-1. Nayi Google Sheet banao.
-2. **Extensions → Apps Script** kholo, purana code hatao aur neeche wala paste karo.
-3. **Deploy → New deployment → Web app** chuno. *Execute as*: **Me**, *Who has access*: **Anyone**. Deploy karo aur `/exec` wala URL copy karo.
-4. Site ke **Registration** tab mein wo URL paste karo. Share link ban jayega, wahi teams ko bhejo.
+**Code update karne par:** naya script paste karo, phir Deploy > Manage deployments > Edit (pencil) > Version: **New version** > Deploy. URL wahi rehta hai, dobara connect nahi karna.
 
-```js
-const HEAD = ['Time','Team','Captain','WhatsApp',
-  'P1 Name','P1 ID','P2 Name','P2 ID','P3 Name','P3 ID','P4 Name','P4 ID',
-  'Sub Name','Sub ID'];
+Sheet me ye banta hai:
+- `Registrations` aur `Teams`: app ka data (inhe mat chhedo)
+- Har registration ke naam ka alag tab: team code, slot, status (Approved / Pending), team, tag, captain, WhatsApp, drop
 
-function clean(v) {
-  v = String(v || '').slice(0, 60);
-  return /^[=+\-@]/.test(v) ? "'" + v : v;   // sheet formulas se bachav
-}
+## Features
+- **Registration link:** link banao, short link (is.gd) ya direct link teams ko bhejo.
+- **Slots:** Start slot aur total slots do. End slot apne aap banta hai aur lock rehta hai. Range ke bahar ke slot 🔒 lock rehte hain.
+- **Auto-approve:** team ko turant slot milta hai aur last me WhatsApp group ka link aata hai (Group link bharna zaroori hai).
+- **Slot confirm ke baad:** team ko sirf slot, team code, match time, group link aur drop dikhta hai.
+- **Drop location:** Single team drop (ek location par ek team) ya Multiple team drop (kitni bhi teams).
+- **Map poster:** pin par team logo aata hai (logo na ho to slot number).
+- **Team code:** `Rh-8710` format. Tournament ka pehla letter capital, team ka pehla letter small, phir 4 digit.
+- **Team edit:** list me kisi team par tap karo. Naam, tag, captain, number, slot, drop, players sab badal sakte ho.
+- **Notify:** WhatsApp me poora message likha hua khulta hai, bas Send dabana hai.
+- **Notify message:** apna message likho aur symbols tap karke jodo.
+- **Admin link:** dost ko admin banao. Google Sheet ke through dono ke paas teams, slots aur settings sync rehti hain.
+- **Posters:** slot list, drop list, point table image me save aur share.
 
-function doPost(e) {
-  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheets()[0];
-  if (sh.getLastRow() === 0) sh.appendRow(HEAD);
-  const d = JSON.parse(e.postData.contents);
-  const p = d.players || [];
-  const s = d.sub || {};
-  const row = [new Date(), d.team, d.captain, d.phone];
-  for (let i = 0; i < 4; i++) row.push((p[i] || {}).ign, (p[i] || {}).id);
-  row.push(s.ign, s.id);
-  sh.appendRow(row.map((v, i) => i === 0 ? v : clean(v)));
-  return ContentService.createTextOutput('ok');
-}
+## Notify message ke symbols
+| Symbol | Matlab |
+|---|---|
+| `{team}` | Team name |
+| `{captain}` | Captain |
+| `{slot}` | Slot number |
+| `{event}` | Event name |
+| `{match}` | Match time |
+| `{group}` | WhatsApp group link |
+| `{code}` | Team code |
+| `{drop}` | Drop location |
 
-// Sirf team names wapas deta hai, phone numbers nahi
-function doGet() {
-  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheets()[0];
-  const names = sh.getLastRow() > 1
-    ? sh.getRange(2, 2, sh.getLastRow() - 1, 1).getValues().flat()
-    : [];
-  return ContentService.createTextOutput(JSON.stringify({ teams: names }))
-    .setMimeType(ContentService.MimeType.JSON);
-}
-```
+Jis symbol ki value nahi hoti, wo poori line message se hat jati hai.
 
-Script badalne par **Deploy → Manage deployments** se nayi version deploy karna padta hai.
+## Admin link
+1. Registration page par **Admin** dabao (Edit ke bagal me).
+2. Link dost ko bhejo. Wo Chrome me kholega to admin ban jayega.
+3. Ye link jiske paas hoga wo poori registration manage kar sakta hai. Sirf bharose wale ko do.
 
-## Points rules (default)
+Limits:
+- Google Sheet connected hona zaroori hai.
+- Dono ek saath ek hi cheez badlein to jo baad me save hota hai wahi rehta hai.
+- "Import team code" se aayi teams sirf usi phone me rehti hain.
+- Theme, logo aur posters har phone me alag rehte hain.
 
-| Game | Placement points | Kill |
-|------|------------------|------|
-| BGMI | 1st 10, 2nd 6, 3rd 5, 4th 4, 5th 3, 6th 2, 7th 1, 8th 1 | 1 |
-| Free Fire | 1st 12, 2nd 9, 3rd 8, 4th 7, 5th 6, 6th 5, 7th 4, 8th 3, 9th 2, 10th 1 | 1 |
-
-Apne tournament ke rules alag hon to **Placement points** section mein badal do.
-
-Ranking order: total points, phir WWCD (chicken dinner), phir placement points, phir kills.
-
-## Dhyan rakhne wali baatein
-
-- Point table ka data browser (localStorage) mein save hota hai. Dusre phone ya browser par nahi dikhega.
-- Registration link mein Apps Script URL hota hai, isliye link sirf apne teams ko bhejo.
+## Dhyan rakho
+- Registrations browser me save hoti hain. Registration page par **Download backup** se kabhi kabhi backup le lo.
+- Browser data clear karne par local data ud jata hai (Sheet wali teams wapas aa jati hain).
+- Sheet update na ho to Registration page par **Sync now** dabao, jo error aaye wahi wajah hai.
