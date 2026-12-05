@@ -72,7 +72,16 @@ nav svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.8;st
 .notice h3{font-size:20px;margin-bottom:6px}
 .notice p{color:#d3dbf5}
 .note2{color:var(--mut);font-size:13px;margin-top:12px}
-.btn{border:0;border-radius:12px;padding:11px 16px;font-weight:600;min-height:44px}a.btn{display:flex;align-items:center;justify-content:center;box-sizing:border-box;text-decoration:none;text-align:center}
+.btn{border:0;border-radius:12px;padding:11px 16px;font-weight:600;min-height:44px}/* point table flow */
+.ptc{flex:1;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--card2);color:var(--tx);font:inherit;min-height:44px}.ptc.on{background:var(--ac);color:#fff;border-color:var(--ac);font-weight:700}
+.ptrow{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px}.ptrow>div b{display:block;overflow-wrap:anywhere}.ptrow img{width:40px;height:40px;border-radius:10px;object-fit:cover}
+.ptbtn{flex:0 0 40px;width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:var(--card2);color:var(--tx);font-size:18px}
+.ptsn{flex:0 0 36px;height:36px;border-radius:10px;background:var(--card2);border:1px solid var(--line);display:grid;place-items:center;font-weight:700;color:var(--ac2)}
+.ptdrop{display:block;width:100%;border:2px dashed var(--line);border-radius:16px;padding:18px;text-align:center;margin-bottom:12px;background:var(--card);color:var(--tx)}.ptdrop.ok{border-style:solid;border-color:var(--ok)}.ptdrop h3{font-size:16px;margin-bottom:4px}
+.ptlg{display:flex;align-items:center;justify-content:center;width:64px;height:64px;border:2px dashed var(--line);border-radius:14px;color:var(--mut);font-size:12px;overflow:hidden;margin:0;flex:0 0 64px}.ptlg img{width:100%;height:100%;object-fit:cover}
+.ptpr{display:flex;align-items:center;gap:10px;margin:8px 0}.ptpr b{flex:0 0 38px}.ptpr input[type=range]{flex:1;margin:0;accent-color:var(--ac)}
+.ptn{flex:0 0 62px;width:62px!important;margin:0!important;padding:6px!important;min-height:40px!important;text-align:center}
+a.btn{display:flex;align-items:center;justify-content:center;box-sizing:border-box;text-decoration:none;text-align:center}
 .btn.primary{background:var(--ac);color:#fff}
 .btn.ghost{background:var(--card2);border:1px solid var(--line)}
 .btn.danger{background:var(--bad);color:#1a0509}
@@ -277,6 +286,22 @@ const DB=(()=>{
 /* ============ event data (same shape as Pointcalc .pc) ============ */
 const cl=(v,max)=>String(v==null?'':v).replace(/[\u0000-\u001f]/g,' ').slice(0,max);
 const ni=(v,min,max,d)=>{const n=Math.trunc(Number(v));return Number.isFinite(n)?Math.min(max,Math.max(min,n)):d};
+function ptValidate(j){
+  const nm=j&&j.tournament&&typeof j.tournament.name==='string'?j.tournament.name.trim():'';
+  if(!nm)throw new Error('The tournament name is missing in the file.');
+  ['teamEntities','players','pointSystemEntity','matchData'].forEach(k=>{if(!Array.isArray(j[k]))throw new Error('The \u201c'+k+'\u201d part is missing or damaged.')});
+  const seen={},slots={};
+  j.teamEntities.forEach((t,i)=>{
+    if(!t||typeof t.name!=='string'||!t.name.trim())throw new Error('Team no. '+(i+1)+' has no name.');
+    const k=t.name.trim().toLowerCase();if(seen[k])throw new Error('Team name \u201c'+t.name+'\u201d is used twice. Each team name must be unique.');seen[k]=1;
+    if(!Number.isInteger(t.slotNumber)||t.slotNumber<1||t.slotNumber>48)throw new Error('Team \u201c'+t.name+'\u201d has an invalid slot (must be 1 to 48).');
+    if(slots[t.slotNumber])throw new Error('Slot '+t.slotNumber+' is given to two teams.');slots[t.slotNumber]=1;
+  });
+  j.matchData.forEach(m=>{
+    if(!m||!Number.isInteger(m.matchNumber)||m.matchNumber<1||!Number.isInteger(m.position)||m.position<1||!(m.kills>=0))throw new Error('A match result row is damaged.');
+    if(!j.teamEntities.some(t=>t.name===m.teamName))throw new Error('Match '+m.matchNumber+' has a result for an unknown team \u201c'+m.teamName+'\u201d.');
+  });
+}
 function normalize(raw){
   if(!raw||typeof raw!=='object'||Array.isArray(raw))throw new Error('File format not recognised.');
   const t=raw.tournament;
@@ -312,7 +337,7 @@ function pointRows(arr,name,startId){
 function toPC(d){
   /* Pointcalc layout: 'TNSP' + u32 JSON length + JSON, then per team logo: u32 team id + u32 length + image bytes */
   const logos=[];
-  const j={...d,teamEntities:d.teamEntities.map(t=>{
+  const j={...d,players:(d.players||[]).map((p,i)=>{const{index,...r}=p;return i>0?{...r,index:i}:r}),teamEntities:d.teamEntities.map(t=>{
     const{logo,...r}=t;
     const m=/^data:image\/(?:png|jpeg|webp);base64,([\w+\/=]+)$/.exec(logo||'');
     if(m){try{logos.push([t.id,Uint8Array.from(atob(m[1]),c=>c.charCodeAt(0))])}catch(e){}}
@@ -342,15 +367,16 @@ async function parsePC(file){
     }
   }catch(e){throw new Error(e.message&&e.message==='File looks incomplete.'?e.message:'This does not look like a .pc file.')}
   let raw;try{raw=JSON.parse(text)}catch(e){throw new Error('Could not read the file data.')}
+  ptValidate(raw);
   const d=normalize(raw);
   if(buf.length>8&&buf[0]===0x54&&buf[1]===0x4e&&buf[2]===0x53&&buf[3]===0x50){
     const dv=new DataView(buf.buffer,buf.byteOffset);let p=8+dv.getUint32(4,false);
     for(let n=0;n<d.teamLogosCount&&n<300&&p+8<=buf.length;n++){
       const id=dv.getUint32(p,false),l=dv.getUint32(p+4,false);p+=8;
-      if(l<8||p+l>buf.length)break;
+      if(l<8||p+l>buf.length)throw new Error('A team logo is damaged or cut off.');
       const bytes=buf.slice(p,p+l);p+=l;
       const t=d.teamEntities.find(x=>x.id===id);if(!t)continue;
-      const mime=bytes[0]===0x89?'image/png':bytes[0]===0xff?'image/jpeg':bytes[0]===0x52?'image/webp':'';if(!mime)continue;
+      const mime=bytes[0]===0x89?'image/png':bytes[0]===0xff?'image/jpeg':bytes[0]===0x52?'image/webp':'';if(!mime)throw new Error('A team logo is not a valid image.');
       try{
         const b=await shrink(new File([bytes],'logo',{type:mime}),256,'image/png');
         const u=await new Promise(res=>{const fr=new FileReader();fr.onload=()=>res(String(fr.result));fr.onerror=()=>res('');fr.readAsDataURL(b)});
@@ -428,6 +454,9 @@ function render(reset){
   else if(S.view==='rmg')v=viewRegManage();
   else if(S.view==='pt')v=viewPT();
   else if(S.view==='tnew')v=viewTableNew();
+  else if(S.view==='tadd')v=viewTableAdd();
+  else if(S.view==='tteams')v=viewTableTeams();
+  else if(S.view==='tscan')v=viewTableScan();
   else if(S.view==='tres')v=viewTableRes();
   else v=viewHome();
   app.replaceChildren(h('div',{class:'app'},v,S.selMode&&S.view==='home'?actionBar():(S.view==='event'||S.view==='join'||S.view==='tres'?null:navBar())));
@@ -435,7 +464,7 @@ function render(reset){
   if(S.view==='rmg')autoPull();
 }
 function navBar(){
-  const act=S.view==='about'?'me':(S.view==='rnew'||S.view==='rmg'||S.view==='redit')?'reg':(S.view==='tnew'||S.view==='tres')?'pt':S.view;
+  const act=S.view==='about'?'me':(S.view==='rnew'||S.view==='rmg'||S.view==='redit')?'reg':['tnew','tadd','tteams','tscan','tres'].includes(S.view)?'pt':S.view;
   const b=(k,label,ic)=>h('button',{class:act===k?'on':'',type:'button','aria-current':act===k?'page':null,onclick:()=>go(k)},svg(ic),label);
   return h('nav',{'aria-label':'Main'},b('home','Home',I.home),b('reg','Registration',I.reg),b('pt','Point Table',I.pt),b('me','Me',I.me));
 }
@@ -448,7 +477,7 @@ function viewHome(){
   const hero=h('header',{class:'hero'},
     h('div',{class:'top'},h('button',{class:'imp',type:'button',onclick:startImport},'Import'),h('button',{type:'button',onclick:()=>go('about')},'About us')),
     h('div',{class:'title'},h('small',{text:'Tournament / Scrims'}),h('h1',{text:'Get started'})),
-    h('div',{class:'cta'},cta('Create Registration',()=>go('rnew')),cta('Create Table',()=>go('tnew'))));
+    h('div',{class:'cta'},cta('Create Registration',()=>go('rnew')),cta('Create Table',ptNew)));
   const quick=h('section',null,h('h2',{text:'Quick actions'}),h('div',{class:'quick'},
     tile(I.merge,'Merge',startMerge),tile(I.imp,'Import',startImport),tile(I.file,'Tournament from Excel/CSV',startTable),tile(I.design,'Import custom design',openDesigns)));
   const list=h('section',null);
@@ -509,49 +538,224 @@ function viewSoon(title){
 }
 
 /* ---- Point Table: list, create, enter results ---- */
+/* ---- Point Table flow (merged from pt-making) ---- */
+const PT_PRESET=[{kp:1,n:25,pl:[10,6,5,4,3,2,1,1]},{kp:1,n:12,pl:[12,9,8,7,6,5,4,3,2,1]}],PT_GAMES=['BGMI','Free Fire','Custom'];
+const ptJ=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
+const ptW=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const ptTaken=(n,ex)=>S.events.some(e=>e.key!==ex&&e.data.tournament.name.toLowerCase()===n.toLowerCase());
+const ptMaxSlot=d=>d.teamEntities.reduce((a,t)=>Math.max(a,t.slotNumber),0);
+const ptN=ev=>Math.min(48,Math.max(2,ptJ('ts_pt_n',{})[ev.key]||ptMaxSlot(ev.data)));
+function ptPS(ev){
+  const d=ev.data,pts=new Map(d.pointSystemEntity.map(x=>[x.position,x.points])),n=ptN(ev);
+  const pl=Array.from({length:n},(_,i)=>pts.get(i+1)||0),kp=Number(d.tournament.killPoint)||0;
+  const g=PT_PRESET.findIndex(p=>p.kp===kp&&p.pl.every((v,i)=>pl[i]===v)&&pl.slice(p.pl.length).every(v=>!v));
+  return{g:g<0?2:g,kp,n,pl};
+}
+function ptFit(PS){while(PS.pl.length<PS.n)PS.pl.push(0);PS.pl.length=PS.n}
+function ptSetG(PS,g){if(g<2){const p=PT_PRESET[g];PS.kp=p.kp;PS.n=p.n;PS.pl=p.pl.slice()}PS.g=g}
+async function ptSave(ev,PS){
+  const d=ev.data;ptFit(PS);
+  d.tournament.killPoint=PS.kp;
+  d.pointSystemEntity=pointRows(PS.pl,d.tournament.name,d.pointSystemEntity.length?Math.min(...d.pointSystemEntity.map(x=>x.id)):1);
+  const m=ptJ('ts_pt_n',{});m[ev.key]=PS.n;ptW('ts_pt_n',m);
+  d.eventDetails.updatedAt=Date.now();
+  await saveEvent(d,ev.key);
+}
+function ptNew(){S.ptd=null;S.ptn=null;S.ptf=null;go('tnew',null)}
+function ptHead(title,step,back){const hd=pageHead(title,back);if(step)hd.append(h('span',{class:'hint',style:'margin-left:auto',text:step+' / 5'}));return hd}
+const PTPAGE='padding-bottom:110px';
+
 function viewPT(){
-  const list=S.events.length?S.events.map((ev,i)=>h('button',{class:'ev',type:'button',onclick:()=>go('event',ev.key)},
-    h('span',{class:'badge',text:pad2(i+1)}),
-    h('span',null,h('span',{class:'nm',text:ev.data.tournament.name}),h('span',{class:'sub',text:'Total teams: '+ev.data.teamEntities.length+' · Matches: '+matchCount(ev.data)})))):
-    [h('div',{class:'empty'},h('b',{text:'No tables yet'}),h('span',{text:'Create a table or import a .pc file.'}))];
-  return h('div',{class:'page'},pageHead('Point Table',()=>go('home')),
-    h('div',{class:'row'},h('button',{class:'btn primary',type:'button',onclick:()=>go('tnew')},'Create Table'),h('button',{class:'btn ghost',type:'button',onclick:startImport},'Import .pc')),
-    h('section',null,h('h2',{text:'Your tables'}),...list));
+  const list=S.events.length?S.events.map(ev=>{const d=ev.data;return h('div',{class:'ptrow',style:'cursor:pointer',onclick:()=>{S.ptf=null;go('tteams',ev.key)}},
+    h('div',{style:'flex:1;min-width:0'},h('b',{text:d.tournament.name}),h('div',{class:'hint',text:PT_GAMES[ptPS(ev).g]+' \u00b7 '+matchCount(d)+' matches \u00b7 '+d.teamEntities.length+' teams'})),
+    h('button',{class:'ptbtn',type:'button','aria-label':'Export',onclick:e=>{e.stopPropagation();if(!d.teamEntities.length){toast('Add teams first','err');return}shareEvents([ev.key])}},'\u2b07'))}):
+    [h('div',{class:'empty'},h('b',{text:'No tables yet'}),h('span',{text:'Create one or import a .pc file.'}))];
+  return h('div',{class:'page',style:PTPAGE},pageHead('Point Table',()=>go('home')),
+    ...list,
+    h('button',{class:'btn primary wide',type:'button',style:'margin-top:6px',onclick:ptNew},'\uff0b Create table'),
+    h('button',{class:'btn ghost wide',type:'button',style:'margin-top:10px',onclick:startImport},'Import .pc file'));
 }
+
+/* point system: team-count popup, sheet, save-changes popup */
+async function ptQ(n,minN){
+  let v=n;
+  const inp=h('input',{type:'number',min:'2',max:'48',inputmode:'numeric',value:String(v),style:'text-align:center;font-size:18px;font-weight:700;margin:0'});
+  const warn=h('div',{class:'hint',style:'color:var(--warn);min-height:18px'});
+  const chk=()=>{warn.textContent=v<minN?'Slot '+minN+' is already used, so you can\u2019t go lower.':''};
+  const set=x=>{v=Math.max(0,Math.min(48,x));inp.value=v||'';chk()};
+  inp.oninput=()=>{v=Number(inp.value)||0;chk()};chk();
+  return modal({title:'How many teams?',body:[h('div',{class:'hint',text:'Slots in the lobby'}),
+    h('div',{style:'display:flex;gap:10px;align-items:center'},h('button',{class:'btn ghost',type:'button',style:'flex:0 0 48px',onclick:()=>set(v-1)},'\u2212'),inp,h('button',{class:'btn ghost',type:'button',style:'flex:0 0 48px',onclick:()=>set(v+1)},'+')),
+    h('div',{class:'row',style:'margin:0'},...[12,16,18,25].map(q=>h('button',{class:'btn ghost',type:'button',style:'flex:1',onclick:()=>set(q)},String(q)))),warn],
+    actions:[{label:'Cancel',value:null},{label:'Continue',kind:'primary',validate:()=>{chk();return v>=2&&v>=minN},value:()=>v}]});
+}
+async function ptEdit(PS,minN){
+  ptFit(PS);
+  const snap=()=>JSON.stringify({g:PS.g,kp:PS.kp,n:PS.n,pl:PS.pl.slice(0,PS.n)}),s0=snap();let all=false;
+  for(;;){
+    ptFit(PS);let wantQ=false;const chipEls=[];
+    const mark=()=>chipEls.forEach((c,g)=>c.classList.toggle('on',PS.g===g));
+    let last=0;PS.pl.forEach((v,i)=>{if(v>0)last=i});
+    const vis=all?PS.n:Math.min(PS.n,Math.max(10,last+2));
+    const rk=h('input',{type:'range',min:'0',max:'10',step:'0.5',value:String(Math.min(PS.kp,10))}),vk=h('input',{type:'number',class:'ptn',min:'0',max:'50',step:'0.5',value:String(PS.kp)});
+    rk.oninput=()=>{PS.kp=Number(rk.value);vk.value=PS.kp;PS.g=2;mark()};
+    vk.oninput=()=>{PS.kp=Math.min(50,Math.max(0,Number(vk.value)||0));rk.value=Math.min(PS.kp,10);PS.g=2;mark()};
+    const rows=PS.pl.slice(0,vis).map((v,i)=>{
+      const r=h('input',{type:'range',min:'0',max:'30',step:'1',value:String(Math.min(v,30))}),n=h('input',{type:'number',class:'ptn',min:'0',max:'99',value:String(v)});
+      const put=x=>{PS.pl[i]=x;PS.g=2;mark()};
+      r.oninput=()=>{n.value=r.value;put(Number(r.value))};
+      n.oninput=()=>{const x=Math.min(99,Math.max(0,Number(n.value)||0));r.value=Math.min(x,30);put(x)};
+      return h('div',{class:'ptpr'},h('b',{text:'#'+(i+1)}),r,n);
+    });
+    const chips=h('div',{style:'display:flex;gap:8px'},...PT_GAMES.map((nm,g)=>{const c=h('button',{class:'ptc'+(PS.g===g?' on':''),type:'button',onclick:()=>{
+      ptSetG(PS,g);
+      if(g===2){wantQ=true;document.querySelector('.macts .primary').click();return}
+      all=false;wantQ='redraw';document.querySelector('.macts .primary').click()}},nm);chipEls.push(c);return c}));
+    const r=await modal({title:'Choose your point system',body:[h('div',{class:'hint',style:'text-align:center',text:'Lobby: '+PS.n+' teams'}),chips,
+      h('div',{class:'ptpr'},h('b',{style:'flex:0 0 auto;white-space:nowrap',text:'Kills point'}),rk,vk),h('b',{text:'Position points'}),...rows,
+      vis<PS.n?h('button',{class:'btn ghost',type:'button',onclick:()=>{all=true;wantQ='redraw';document.querySelector('.macts .primary').click()}},'Show all '+PS.n+' positions'):null],
+      actions:[{label:'Continue',kind:'primary',value:()=>wantQ===true?'q':wantQ==='redraw'?'r':'ok'}]});
+    if(r==='r')continue;
+    if(r==='q'){const v=await ptQ(PS.n,minN);if(v){PS.n=v;PS.g=2}continue}
+    break;
+  }
+  if(snap()===s0)return;
+  const nm=h('input',{type:'text',maxlength:'30',placeholder:'Name it (optional), e.g. My scrims'});
+  const act=await modal({title:'Save changes?',body:[h('div',{class:'hint',text:'You changed the point system.'}),nm],actions:[{label:'Discard',value:'no'},{label:'Save',kind:'primary',value:'yes'}]});
+  if(act==='no'){const o=JSON.parse(s0);PS.g=o.g;PS.kp=o.kp;PS.n=o.n;PS.pl=o.pl;return}
+  const name=cl(nm.value,30).trim();
+  if(name){const a=ptJ('ts_pt_saved',[]);a.push({name,kp:PS.kp,n:PS.n,pl:PS.pl.slice(0,PS.n)});ptW('ts_pt_saved',a.slice(-20))}
+  toast(name?name+' saved':'Point system saved','ok');
+}
+
+/* 1/5 create / edit table */
 function viewTableNew(){
-  const name=h('input',{type:'text',maxlength:'60',placeholder:'e.g. Scrims Day 1'});
-  const game=h('select',null,Object.entries(PRESETS).map(([k,v])=>h('option',{value:k,text:v.label})));
-  const kp=h('input',{type:'number',min:'0',max:'50',value:'1',inputmode:'numeric'});
-  const regs=S.regs.filter(r=>r.T&&approved(r).length);
-  const src=h('select',null,h('option',{value:'',text:'Type team names'}),...regs.map(r=>h('option',{value:r.key,text:r.n+' ('+approved(r).length+' teams)'})));
-  const ta=h('textarea',{rows:'8',placeholder:'One team per line'});
-  const box=h('label',null,'Team names (slot 1, 2, 3… in this order)',ta);
-  src.onchange=()=>{box.style.display=src.value?'none':'';const r=rByKey(src.value);if(r)game.value=r.g==='Free Fire'?'ff':'bgmi'};
-  const create=async()=>{
-    const nm=cl(name.value,60).trim();
-    if(!nm){toast('Enter an event name','err');name.focus();return}
-    let teams;
-    if(src.value){const r=rByKey(src.value);teams=approved(r).map(t=>({name:cl(t.n,80),slot:t.k,logo:okImg(t.logo),tag:cl(t.tag,20)}))}
-    else teams=ta.value.split('\n').map(x=>cl(x,80).trim()).filter(Boolean).map((n,i)=>({name:n,slot:i+1,logo:'',tag:''}));
-    if(!teams.length){toast('Add at least one team','err');return}
-    if(new Set(teams.map(t=>norm(t.name))).size!==teams.length){toast('Two teams have the same name','err');return}
-    const title=uniqueName(nm);
-    const data={tournament:{name:title,roundRobinGroups:[],killPoint:Math.min(50,Math.max(0,Number(kp.value)||0)),isCached:false,isMerged:false,timestamp:Date.now()},
-      teamEntities:teams.map((t,i)=>({name:t.name,tournamentName:title,slotNumber:t.slot,tag:t.tag,id:i+1,...(t.logo?{logo:t.logo}:{})})),
-      players:[],pointSystemEntity:pointRows(PRESETS[game.value].pts,title,1),matchData:[],
-      eventDetails:{primaryKey:title,eventName:title,organiserName:'',subName:'',socialMedias:[{type:'Instagram',link:''}],updatedAt:Date.now()},
-      teamLogosCount:teams.filter(t=>t.logo).length,playerLogosCount:0};
-    const rec=await saveEvent(data);S.tm=1;toast('Table created with '+teams.length+' teams','ok');go('tres',rec.key);
+  const ev=S.openKey&&evByKey(S.openKey);
+  const PS=S.ptd||(S.ptd=ev?ptPS(ev):{g:0,kp:1,n:25,pl:PT_PRESET[0].pl.slice()});
+  const nm0=S.ptn!=null?S.ptn:(ev?ev.data.tournament.name:uniqueName('BGMI Scrims'));
+  const name=h('input',{type:'text',maxlength:'60',value:nm0});name.oninput=()=>{S.ptn=name.value};
+  const minN=ev?ptMaxSlot(ev.data):0;
+  const chips=PT_GAMES.map((g,i)=>h('button',{class:'ptc'+(PS.g===i?' on':''),type:'button',onclick:async()=>{
+    ptSetG(PS,i);S.ptn=name.value;
+    if(i===2){const v=await ptQ(PS.n,minN);if(v){PS.n=v;await ptEdit(PS,minN)}}
+    render()}},g));
+  const saved=ptJ('ts_pt_saved',[]);
+  const sv=saved.length?h('div',{class:'chips'},...saved.map(x=>h('button',{class:'ptc',style:'flex:0 0 auto',type:'button',onclick:()=>{PS.g=2;PS.kp=x.kp;PS.n=Math.max(x.n,minN);PS.pl=x.pl.slice();S.ptn=name.value;toast(x.name+' applied','ok');render()}},x.name))):null;
+  const mk=async()=>{
+    const nm=cl(name.value,60).trim().replace(/\s+/g,' ');
+    if(!nm){toast('Enter a tournament name','err');return}
+    if(ptTaken(nm,ev&&ev.key)){toast('This name is already used','err');return}
+    ptFit(PS);let rec=ev;
+    if(!ev){
+      rec=await saveEvent({tournament:{name:nm,roundRobinGroups:[],killPoint:PS.kp,isCached:false,isMerged:false,timestamp:Date.now()},teamEntities:[],players:[],pointSystemEntity:pointRows(PS.pl,nm,1),matchData:[],
+        eventDetails:{primaryKey:nm,eventName:'',organiserName:'',subName:'',socialMedias:[{type:'Instagram',link:''},{type:'Youtube',link:''}],updatedAt:Date.now()},teamLogosCount:0,playerLogosCount:0});
+    }else if(ev.data.tournament.name!==nm)renameData(ev.data,nm);
+    await ptSave(rec,PS);
+    S.ptd=null;S.ptn=null;S.ptf=null;go('tadd',rec.key);
   };
-  return h('div',{class:'page'},pageHead('Create Table',()=>go('home')),
-    h('div',{class:'fc'},
-      h('label',null,'Event name',name),
-      regs.length?h('label',null,'Teams from',src):null,
-      box,
-      h('label',null,'Game (points preset)',game),
-      h('label',null,'Points per kill',kp)),
-    h('div',{class:'row'},h('button',{class:'btn primary',type:'button',onclick:create},'Create table')));
+  return h('div',{class:'page',style:PTPAGE},ptHead(ev?'Edit table':'Create table',1,()=>{S.ptd=null;S.ptn=null;go('pt')}),
+    h('div',{class:'pc'},h('label',null,'Tournament name',name),h('label',null,'Game'),h('div',{style:'display:flex;gap:8px'},...chips),sv,
+      h('button',{class:'btn ghost wide',type:'button',onclick:async()=>{S.ptn=name.value;await ptEdit(PS,minN);render()}},'Check out point system')),
+    h('button',{class:'btn primary wide',type:'button',onclick:mk},ev?'Save':'Create'));
 }
+
+/* 2/5 add teams */
+function viewTableAdd(){
+  const ev=evByKey(S.openKey);
+  if(!ev){S.view='pt';return viewPT()}
+  const d=ev.data,PS=ptPS(ev),F=S.ptf||(S.ptf={names:'',ss:'',tg:'',pl:'',logo:''}),tab=S.ptTab||'a';
+  const nextSlot=()=>ptMaxSlot(d)+1;
+  const seg=h('div',{class:'seg',style:'margin-bottom:12px'},
+    h('button',{type:'button',class:tab==='a'?'on':'',onclick:()=>{S.ptTab='a';render()}},'Add'),
+    h('button',{type:'button',class:tab==='p'?'on':'',onclick:()=>{S.ptTab='p';render()}},'Previous ('+d.teamEntities.length+')'));
+  const cont=d.teamEntities.length?h('button',{class:'btn ghost wide',type:'button',style:'margin-top:10px',onclick:()=>go('tscan')},'Continue to scan \u2192'):null;
+  let body;
+  if(tab==='p'){
+    body=d.teamEntities.length?[...d.teamEntities].sort((a,b)=>a.slotNumber-b.slotNumber).map(t=>{
+      const pc=d.players.filter(p=>p.matchNumber===0&&p.teamName===t.name).length;
+      return h('div',{class:'ptrow'},avatar({n:t.name,logo:t.logo},40),h('div',{style:'flex:1;min-width:0'},h('b',{text:t.name}),h('div',{class:'hint',text:'Slot: '+t.slotNumber+(t.tag?' \u00b7 '+t.tag:'')+(pc?' \u00b7 '+pc+' players':'')})),
+        h('button',{class:'ptbtn',type:'button','aria-label':'Delete',onclick:async()=>{
+          d.teamEntities=d.teamEntities.filter(x=>x!==t);d.players=d.players.filter(p=>p.teamName!==t.name);d.matchData=d.matchData.filter(m=>m.teamName!==t.name);
+          S.ptf.ss='';await saveEvent(d,ev.key);render()}},'\ud83d\uddd1'))}):
+      [h('div',{class:'hint',text:'Nothing here yet. Add teams from the Add tab.'})];
+    return h('div',{class:'page',style:PTPAGE},ptHead('Add teams',2,()=>go('tnew')),seg,...body,cont);
+  }
+  const names=h('textarea',{rows:'2',placeholder:'Type or paste team names, one per line'});names.value=F.names;
+  const ss=h('input',{type:'number',min:'1',inputmode:'numeric'});ss.value=F.ss||String(nextSlot());
+  const tg=h('input',{type:'text',maxlength:'30',placeholder:'Optional'});tg.value=F.tg;
+  const pl=h('textarea',{rows:'2',placeholder:'One per line (single team only)'});pl.value=F.pl;
+  const cnt=h('div',{class:'hint',style:'min-height:20px;margin-top:6px'});
+  const clean=l=>l.trim().replace(/^\d+[.)]\s+/,'').replace(/[\s.,;]+$/,'').replace(/\s+/g,' ').slice(0,40);
+  const lines=()=>names.value.split(/\r?\n/).map(clean).filter(Boolean);
+  const alloc=n=>{const used={};d.teamEntities.forEach(t=>used[t.slotNumber]=1);let x=parseInt(ss.value,10)||nextSlot();const r=[];while(r.length<n&&x<=999){if(!used[x])r.push(x);x++}return r};
+  const lgImg=h('img',{alt:'',style:F.logo?'':'display:none',src:F.logo||''}),lgTx=h('span',{text:'\uff0b Logo',style:F.logo?'display:none':''});
+  const lgIn=h('input',{type:'file',accept:'image/*',style:'display:none'});
+  const lgRow=h('div',{style:'display:flex;gap:12px;align-items:center;margin-bottom:6px'},h('label',{class:'ptlg'},lgTx,lgImg,lgIn),h('div',null,h('b',{text:'Team logo'}),h('div',{class:'hint',text:'Optional \u00b7 for a single team'})));
+  const plW=h('label',null,'Players',pl);
+  const sync=()=>{
+    F.names=names.value;F.ss=ss.value;F.tg=tg.value;F.pl=pl.value;
+    const n=lines().length,sl=alloc(n);
+    names.rows=Math.min(12,Math.max(2,names.value.split('\n').length));
+    plW.style.display=n===1?'':'none';lgRow.style.display=n>1?'none':'flex';
+    cnt.textContent=n?n+(n>1?' teams':' team')+' \u00b7 slots '+sl[0]+(n>1?'\u2013'+sl[n-1]:'')+(sl[n-1]>PS.n?' (lobby has only '+PS.n+')':''):'';
+  };
+  names.oninput=ss.oninput=tg.oninput=pl.oninput=sync;
+  lgIn.onchange=()=>{const f=lgIn.files[0];if(!f)return;const img=new Image(),u=URL.createObjectURL(f);
+    img.onload=()=>{const c=document.createElement('canvas');c.width=c.height=256;const m=Math.min(img.width,img.height);c.getContext('2d').drawImage(img,(img.width-m)/2,(img.height-m)/2,m,m,0,0,256,256);
+      F.logo=c.toDataURL('image/png');URL.revokeObjectURL(u);lgImg.src=F.logo;lgImg.style.display='';lgTx.style.display='none'};img.src=u};
+  const last=S.ptLast&&d.teamEntities.find(t=>t.name===S.ptLast);
+  const addAll=async()=>{
+    const L=lines();if(!L.length){toast('Type at least one team name','err');return}
+    const have={};d.teamEntities.forEach(t=>have[t.name.toLowerCase()]=1);
+    const add=[];let dup=0,over=0,n=0;
+    L.forEach(x=>{const k=x.toLowerCase();if(have[k]){dup++;return}have[k]=1;add.push(x)});
+    const sl=alloc(add.length),single=L.length===1;let id=d.teamEntities.reduce((a,t)=>Math.max(a,t.id),0);
+    add.forEach((x,i)=>{
+      if(sl[i]>PS.n){over++;return}
+      d.teamEntities.push({name:x,tournamentName:d.tournament.name,slotNumber:sl[i],tag:cl(tg.value,20).trim(),id:++id,...(single&&F.logo?{logo:F.logo}:{})});
+      if(single)pl.value.split(/[\n,]/).map(v=>cl(v,30).trim()).filter(Boolean).slice(0,6).forEach(p=>d.players.push({name:p,teamName:x,scrimsName:d.tournament.name,matchNumber:0,kills:0,position:0,isTemporary:false,isCalculateTemporary:false}));
+      S.ptLast=x;n++;
+    });
+    d.teamEntities.sort((a,b)=>a.slotNumber-b.slotNumber);
+    S.ptf=null;await saveEvent(d,ev.key);render();
+    toast(n+(n===1?' team':' teams')+' added'+(dup?', '+dup+' duplicate skipped':'')+(over?', '+over+' beyond lobby size skipped':''),n?'ok':'err');
+  };
+  const v=h('div',{class:'page',style:PTPAGE},ptHead('Add teams',2,()=>go('tnew')),seg,
+    h('div',{class:'pc'},h('div',{class:'hint',text:last?'Last added: slot '+last.slotNumber+' \u00b7 '+last.name:'No teams added yet'}),lgRow,
+      h('label',null,'Team names (one per line)',names),cnt,
+      h('div',{class:'row',style:'margin:0;flex-wrap:nowrap'},h('label',{style:'flex:1'},'Starting slot',ss),h('label',{style:'flex:1'},'Tags',tg)),plW),
+    h('button',{class:'btn primary wide',type:'button',onclick:addAll},'Add teams'),cont);
+  sync();return v;
+}
+
+/* teams list */
+function viewTableTeams(){
+  const ev=evByKey(S.openKey);
+  if(!ev){S.view='pt';return viewPT()}
+  const d=ev.data,teams=[...d.teamEntities].sort((a,b)=>a.slotNumber-b.slotNumber);
+  return h('div',{class:'page',style:PTPAGE},ptHead(d.tournament.name,2,()=>go('tadd')),
+    h('div',{class:'pc'},h('b',{text:teams.length+' teams'}),...teams.map(t=>{const pc=d.players.filter(p=>p.matchNumber===0&&p.teamName===t.name).length;
+      return h('div',{style:'display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)'},h('span',{class:'ptsn',text:String(t.slotNumber)}),avatar({n:t.name,logo:t.logo},32),h('b',{style:'flex:1;min-width:0;overflow-wrap:anywhere',text:t.name}),h('span',{class:'hint',text:pc?pc+' players':''}))})),
+    h('button',{class:'btn ghost wide',type:'button',onclick:()=>{S.ptf=null;go('tadd')}},'\uff0b More teams'),
+    h('button',{class:'btn primary wide',type:'button',style:'margin-top:10px',onclick:()=>go('tscan')},'Start match scan'),
+    h('div',{class:'row'},h('button',{class:'btn ghost',type:'button',style:'flex:1',onclick:()=>go('event',ev.key)},'View point table'),
+      h('button',{class:'btn ghost',type:'button',style:'flex:1',onclick:()=>{S.tm=Math.max(1,...d.matchData.map(m=>m.matchNumber));go('tres',ev.key)}},'Enter results')));
+}
+
+/* 3/5 scan screen (UI only for now) */
+function viewTableScan(){
+  const ev=evByKey(S.openKey);
+  if(!ev){S.view='pt';return viewPT()}
+  const d=ev.data,mn=Math.max(0,...d.matchData.map(m=>m.matchNumber))+1,F=S.ptsc||(S.ptsc={l:0,r:0});
+  const box=(k,title)=>{const inp=h('input',{type:'file',accept:'image/*',multiple:true,style:'display:none'});
+    const b=h('button',{type:'button',class:'ptdrop'+(F[k]?' ok':''),onclick:()=>inp.click()},h('h3',{text:title}),h('div',{class:'hint',text:F[k]?'\u2713 '+F[k]+' screenshots':'Tap to upload'}));
+    inp.onchange=()=>{F[k]=inp.files.length;render()};return h('div',null,b,inp)};
+  return h('div',{class:'page',style:PTPAGE},ptHead('Scan match',3,()=>go('tadd')),
+    h('div',{class:'pc'},h('b',{text:'Match '+mn}),h('div',{class:'hint',text:'Upload result screenshots in order (rank 1 first). Lobby screenshots are optional if players are already filled in.'})),
+    box('l','Lobby screenshots'),box('r','Result screenshots'),
+    h('button',{class:'btn primary wide',type:'button',onclick:()=>{if(!d.teamEntities.length){toast('Add teams first','err');return}if(!F.r){toast('Upload result screenshots','err');return}toast('Scan is not connected yet')}},'Scan'));
+}
+
 function viewTableRes(){
   const ev=evByKey(S.openKey);
   if(!ev){S.view='pt';return viewPT()}
@@ -575,9 +779,9 @@ function viewTableRes(){
   const head=h('div',{style:'display:grid;grid-template-columns:1fr 64px 64px 44px;gap:8px;font-size:12px;color:var(--mut);text-align:center'},h('span',{style:'text-align:left',text:'Team'}),h('span',{text:'Rank'}),h('span',{text:'Kills'}),h('span',{text:'Pts'}));
   const save=async()=>{
     const used=new Set();
-    for(const r of rows){const pp=ni(r.p.value,0,99,0);if(pp>0){if(used.has(pp)){toast('Rank '+pp+' is used by two teams','err');return}used.add(pp)}}
+    for(const r of rows){const pp=ni(r.p.value,0,99,0),kk=ni(r.k.value,0,999,0);if(!pp&&kk>0){toast('Add a rank for '+r.t.name,'err');return}if(pp>0){if(used.has(pp)){toast('Rank '+pp+' is used by two teams','err');return}used.add(pp)}}
     d.matchData=d.matchData.filter(m=>m.matchNumber!==cur);
-    rows.forEach(r=>{const pp=ni(r.p.value,0,99,0),kk=ni(r.k.value,0,999,0);if(pp>0||kk>0)d.matchData.push({teamName:r.t.name,tournamentName:d.tournament.name,matchNumber:cur,position:pp,kills:kk,isCached:false})});
+    rows.forEach(r=>{const pp=ni(r.p.value,0,99,0),kk=ni(r.k.value,0,999,0);if(pp>0)d.matchData.push({teamName:r.t.name,tournamentName:d.tournament.name,matchNumber:cur,position:pp,kills:kk,isCached:false})});
     d.matchData.sort((a,b)=>a.matchNumber-b.matchNumber||(a.position||99)-(b.position||99));
     d.eventDetails.updatedAt=Date.now();
     await saveEvent(d,ev.key);toast('Match '+cur+' saved','ok');render();
@@ -640,6 +844,7 @@ function viewEvent(){
     h('label',{style:'margin-top:14px'},'Image design',sel),
     h('div',{class:'row'},
       h('button',{class:'btn primary',type:'button',onclick:()=>{S.tm=Math.max(1,...d.matchData.map(m=>m.matchNumber));go('tres',ev.key)}},'Enter results'),
+      h('button',{class:'btn ghost',type:'button',onclick:()=>go('tteams',ev.key)},'Teams'),
       h('button',{class:'btn ghost',type:'button',onclick:()=>downloadImage(ev)},'Download image'),
       h('button',{class:'btn ghost',type:'button',onclick:()=>shareEvents([ev.key])},'Share .pc')));
 }
@@ -1228,7 +1433,7 @@ function viewRegManage(){
         status!=='Closed'?h('button',{class:'btn ghost',type:'button',onclick:()=>save(()=>r.st=r.st==='Open'?'Paused':'Open')},r.st==='Open'?'Pause':'Resume'):null),
       linkCard(r),shortRow(r,link),
       h('label',{class:'chk'},h('input',{type:'checkbox',checked:r.auto,onchange:e=>save(()=>r.auto=e.target.checked)}),h('span',null,'Auto-approve teams')),
-      h('div',{class:'row',style:'margin-top:0'},h('button',{class:'btn primary',type:'button',onclick:()=>importCodes(r)},'Import team code'),h('button',{class:'btn ghost',type:'button',onclick:()=>makeTable(r)},'Create point table'),h('button',{class:'btn primary',type:'button',onclick:()=>exportPC(r)},'Export .pc'),h('button',{class:'btn ghost',type:'button',onclick:()=>go('redit',r.key)},'Edit'),h('button',{class:'btn primary',type:'button',onclick:()=>adminLink(r)},'Admin'),h('button',{class:'btn ghost',type:'button',onclick:()=>msgEditor(r)},'Notify message'),h('button',{class:'btn ghost',type:'button',onclick:()=>exportSheet(r)},'Export CSV'),h('button',{class:'btn ghost',type:'button',onclick:()=>dupReg(r)},'Duplicate'),r.grp?h('button',{class:'btn ghost',type:'button',onclick:()=>copyT(r.grp,'Group link copied')},'Copy group link'):null,
+      h('div',{class:'row',style:'margin-top:0'},h('button',{class:'btn primary',type:'button',onclick:()=>importCodes(r)},'Import team code'),h('button',{class:'btn ghost',type:'button',onclick:()=>makeTable(r)},'Create point table'),h('button',{class:'btn primary',type:'button',onclick:()=>exportPC(r)},'Export .pc'),h('button',{class:'btn ghost',type:'button',onclick:()=>go('redit',r.key)},'Edit'),r.adm?null:h('button',{class:'btn primary',type:'button',onclick:()=>adminLink(r)},'Admin'),h('button',{class:'btn ghost',type:'button',onclick:()=>msgEditor(r)},'Notify message'),h('button',{class:'btn ghost',type:'button',onclick:()=>exportSheet(r)},'Export CSV'),h('button',{class:'btn ghost',type:'button',onclick:()=>dupReg(r)},'Duplicate'),r.grp?h('button',{class:'btn ghost',type:'button',onclick:()=>copyT(r.grp,'Group link copied')},'Copy group link'):null,
         status!=='Closed'?h('button',{class:'btn ghost',type:'button',onclick:()=>save(()=>r.st='Closed')},'Close'):null,h('button',{class:'btn ghost',type:'button',onclick:()=>delReg(r)},'Delete'))),
     h('div',{class:'tabs'},tab('p','Pending ('+pend.length+')'),tab('s','Slots'),tab('d','Drop list'),tab('l','Slot list')),...body);
 }
@@ -1366,7 +1571,7 @@ function cleanReg(o){
     tk:(t.tk&&typeof t.tk==='object')?Object.fromEntries(Object.entries(t.tk).slice(0,8).map(e=>[cl(e[0],14),cl(e[1],100)])):{},
     logo:okImg(t.logo),cd:cl(t.cd,12),k:ni(t.k,0,100,0),nt:ni(t.nt,0,9e15,0),dup:cl(t.dup,80),sid:cl(t.sid,24)});
   return{key:cl(o.key,40),n:j.n,org:j.o,wa:j.w,pz:j.pz,se:j.se,ds:j.ds,col:j.c,g:j.g,m:j.m,N:j.N,ss:j.s,op:j.op,cx:j.cx,at:j.t,tk:j.tk,sc:j.sc,grp:cl(o.grp,200),auto:!!o.auto,wd:j.wd,lg:j.lg,ig:j.ig,pi:j.pi,sb:SHEETRE.test(o.sb||'')?o.sb:'',maps:j.mp,dm:j.dm,msg:cl(o.msg,400),pt:cl(o.pt,60),olg:okImg(o.olg),
-    st:['Open','Paused','Closed'].includes(o.st)?o.st:'Open',first:ni(o.first,1,100,1),T:o.T.slice(0,300).map(sT).filter(t=>t.n.trim()),created:ni(o.created,0,9e15,Date.now()),tok:cl(o.tok,60),ac:cl(o.ac,20),rm:Array.isArray(o.rm)?o.rm.slice(0,300).map(x=>cl(x,24)):[],kind:o.kind==='tournament'?'tournament':'scrims',gs:ni(o.gs,0,100,0),sl0:ni(o.sl0,1,100,1),sl1:ni(o.sl1,1,100,j.N)};
+    st:['Open','Paused','Closed'].includes(o.st)?o.st:'Open',first:ni(o.first,1,100,1),T:o.T.slice(0,300).map(sT).filter(t=>t.n.trim()),created:ni(o.created,0,9e15,Date.now()),tok:cl(o.tok,60),ac:cl(o.ac,20),adm:!!o.adm,au:cl(o.au,30),rm:Array.isArray(o.rm)?o.rm.slice(0,300).map(x=>cl(x,24)):[],kind:o.kind==='tournament'?'tournament':'scrims',gs:ni(o.gs,0,100,0),sl0:ni(o.sl0,1,100,1),sl1:ni(o.sl1,1,100,j.N)};
 }
 function backupRegs(){if(!S.regs.length){toast('Nothing to back up yet','err');return}const d=new Date();download(new Blob([JSON.stringify({app:'ts-tools',v:1,regs:S.regs})],{type:'application/json'}),'ts-registrations-'+d.getFullYear()+pad2(d.getMonth()+1)+pad2(d.getDate())+'.json');toast('Backup downloaded','ok')}
 function restoreRegs(){
@@ -1593,9 +1798,11 @@ function pushSoon(r){clearTimeout(pushQ.get(r.key));pushQ.set(r.key,setTimeout((
 async function pushNow(r){
   const b=r.sb||sheetBase();if(!b)return;
   if(!r.tok){r.tok=uid()+uid();await DB.put('regs',r)}
-  if(!r.ac){r.ac=genCode();await DB.put('regs',r)}
+  if(!r.ac&&!r.adm){r.ac=genCode();await DB.put('regs',r)}
   const cfg=Object.assign(toJ(r),{st:isPrev(r)?'Closed':r.st,ax:{msg:r.msg||'',pt:r.pt||'',first:r.first||1}});
-  await api(b,{a:'sync',id:r.key,tok:r.tok,ac:r.ac,grp:cl(r.grp,200),cfg,teams:r.T.filter(t=>t.sid).map(t=>({tid:t.sid,s:t.k?'a':'p',k:t.k||0,d:t.d||{},n:t.n,tg:t.tag||'',c:t.c||'',wa:t.wa||''})),rm:r.rm||[]});
+  const sx=await api(b,{a:'sync',id:r.key,tok:r.tok,ac:r.adm?'':r.ac,ntok:r._ntok||'',grp:cl(r.grp,200),cfg,teams:r.T.filter(t=>t.sid).map(t=>({tid:t.sid,s:t.k?'a':'p',k:t.k||0,d:t.d||{},n:t.n,tg:t.tag||'',c:t.c||'',wa:t.wa||''})),rm:r.rm||[]});
+  if(r._ntok){r.tok=r._ntok;delete r._ntok;await DB.put('regs',r)}
+  if(!r.adm&&sx&&sx.ac&&sx.ac!==r.ac){r.ac=sx.ac;await DB.put('regs',r)}
 }
 const cfgToR=x=>{const j=cleanJ(x&&x.cfg);if(!j)return null;const ax=(x.cfg&&x.cfg.ax)||{};
   return{n:j.n,org:j.o,wa:j.w,pz:j.pz,se:j.se,ds:j.ds,col:j.c,g:j.g,m:j.m,N:j.N,ss:j.s,op:j.op,cx:j.cx,at:j.t,tk:j.tk,sc:j.sc,auto:j.au,wd:j.wd,lg:j.lg,ig:j.ig,pi:j.pi,maps:j.mp,dm:j.dm,kind:j.kd,gs:j.gs,sl0:j.sl0,sl1:j.sl1,grp:cl(x.grp,200),msg:cl(ax.msg,400),pt:cl(ax.pt,60),first:ni(ax.first,1,100,1),st:['Open','Paused','Closed'].includes(x.st)?x.st:'Open'}};
@@ -1604,25 +1811,55 @@ async function importAdmin(sid,key){
   try{
     let r=rByKey(key);
     if(!r){
-      let c=null;
+      let c=null,err='',lu='';
       for(;;){
+        const un=h('input',{type:'text',maxlength:'30',placeholder:'Your username',autocomplete:'off',value:lu});
         const inp=h('input',{type:'text',maxlength:'12',placeholder:'XXXX-XXXX',autocapitalize:'characters',autocomplete:'off',style:'text-transform:uppercase;letter-spacing:2px;text-align:center'});
-        const code=await modal({title:'Enter admin code',body:[h('p',{class:'hint',text:'The link alone does not give access. Enter the admin code the owner sent you.'}),inp],actions:[{label:'Cancel',value:null},{label:'Continue',kind:'primary',value:()=>inp.value.trim()}]});
-        if(!code)return;
-        try{c=await api(b+'?'+new URLSearchParams({a:'admin',id:key,code}));break}catch(e){toast(e.message,'err');if(/too many/i.test(e.message))return}
+        const body=[h('p',{class:'hint',text:'The link alone does not give access. Enter your username and the admin code the owner sent you.'}),h('label',null,'Username',un),h('label',null,'Admin code',inp)];
+        if(err)body.unshift(h('p',{class:'hint',style:'color:var(--bad)',text:err}));
+        const v=await modal({title:'Join as admin',body,actions:[{label:'Cancel',value:null},{label:'Continue',kind:'primary',validate:()=>{if(!un.value.trim()){toast('Enter a username','err');return false}if(!inp.value.trim()){toast('Enter the admin code','err');return false}return true},value:()=>({u:un.value.trim(),code:inp.value.trim()})}]});
+        if(!v)return;
+        lu=v.u;
+        try{c=await api(b+'?'+new URLSearchParams({a:'admin',id:key,code:v.code,u:v.u}));break}catch(e){err=e.message;if(/too many/i.test(e.message)){toast(e.message,'err');return}}
       }
       const tok=cl(c.tok,60),p=cfgToR(c);if(!p||!tok)throw new Error('Registration not found');
-      r=cleanReg(Object.assign({key,T:[],created:Date.now(),tok,rm:[],sb:b,olg:''},p));if(!r)throw new Error('Invalid admin link');
-      r.sb=b;r.tok=tok;await DB.put('regs',r);S.regs.unshift(r);toast('You are now an admin','ok')}
+      r=cleanReg(Object.assign({key,T:[],created:Date.now(),tok,rm:[],sb:b,olg:'',adm:true,au:lu},p));if(!r)throw new Error('Invalid admin link');
+      r.sb=b;r.tok=tok;r.adm=true;r.au=cl(lu,30);await DB.put('regs',r);S.regs.unshift(r);toast('You are now an admin','ok')}
     S.view='rmg';S.openKey=key;
   }catch(e){toast(e.message,'err')}
 }
 async function adminLink(r){
+  if(r.adm){toast('Only the owner can manage admins','err');return}
   if(!(r.sb||sheetBase())){toast('Connect Google Sheet first','err');return}
   try{await pushNow(r)}catch(e){toast(e.message,'err');return}
-  const u=location.href.split('#')[0]+'#a='+sidOf(r.sb||sheetBase())+'.'+r.key,ac=r.ac;
+  const b=r.sb||sheetBase();
+  const u=location.href.split('#')[0]+'#a='+sidOf(b)+'.'+r.key,ac=r.ac;
   const box=(t,x,m)=>h('div',{class:'lk'},h('span',{text:t+x}),h('button',{type:'button','aria-label':'Copy',onclick:()=>copyT(x,m)},svg(I.copy,'sico')));
-  const v=await modal({title:'Admin access',body:[h('p',{class:'hint',text:'To add an admin, send them BOTH the link and the code, ideally in two separate messages. The link alone cannot give admin access, and the code alone is useless without the link. Admins can manage teams, slots, drops, edits and Notify, so share only with people you trust.'}),box('Link: ',u,'Admin link copied'),box('Code: ',ac,'Admin code copied')],actions:[{label:'Close',value:null},{label:'Share code',value:()=>'c'},{label:'Share link',kind:'primary',value:()=>'l'}]});
+  const list=h('div',{style:'display:flex;flex-direction:column;gap:6px;margin-top:6px'},h('p',{class:'hint',text:'Loading admins…'}));
+  const fmt=t=>{try{return new Date(t).toLocaleDateString()}catch(e){return ''}};
+  const load=async()=>{
+    try{
+      const x=await api(b+'?'+new URLSearchParams({a:'admins',id:r.key,tok:r.tok}));
+      list.replaceChildren();
+      if(!x.list.length){list.append(h('p',{class:'hint',text:'No admins yet.'}));return}
+      x.list.forEach(a=>list.append(h('div',{class:'lk'},h('span',{text:a.u+(a.ts?'  ·  '+fmt(a.ts):'')}),h('button',{type:'button','aria-label':'Remove admin',style:'width:auto;padding:0 12px;color:var(--bad)',onclick:async()=>{
+        if(!await ask('Remove admin','Remove "'+a.u+'"? They will lose access immediately.','Remove','danger'))return;
+        try{await api(b,{a:'rmadmin',id:r.key,tok:r.tok,u:a.u});toast('Admin removed','ok')}catch(e){toast(e.message,'err')}
+        adminLink(r)}},'Remove'))));
+    }catch(e){list.replaceChildren(h('p',{class:'hint',text:/unknown request/i.test(e.message)?'Update the Google Apps Script to the latest version to manage admins.':e.message}))}
+  };
+  const reset=h('button',{class:'btn ghost',type:'button',onclick:async()=>{
+    if(!await ask('Reset all access','This removes ALL admins, including old ones who joined before usernames existed. The admin code stays the same. They can rejoin with their username.','Reset all','danger'))return;
+    try{
+      r._ntok=uid()+uid();await DB.put('regs',r);
+      await api(b,{a:'rmadmin',id:r.key,tok:r.tok,all:1});
+      await pushNow(r);
+      toast('All admins removed','ok')
+    }catch(e){toast(e.message,'err')}
+    adminLink(r)}},'Remove all admins (reset)');
+  const p=modal({title:'Admin access',body:[h('p',{class:'hint',text:'To add an admin, send them BOTH the link and the code, ideally in two separate messages. The admin code is fixed and never changes. Each admin enters their own username when joining. Admins can manage teams, slots, drops, edits and Notify, so share only with people you trust.'}),box('Link: ',u,'Admin link copied'),box('Code: ',ac,'Admin code copied'),h('p',{class:'hint',style:'margin-top:10px',text:'Admins'}),list,reset],actions:[{label:'Close',value:null},{label:'Share code',value:()=>'c'},{label:'Share link',kind:'primary',value:()=>'l'}]});
+  load();
+  const v=await p;
   if(v==='l')shareText(r.n+' admin link',u);
   if(v==='c')shareText(r.n+' admin code',ac);
 }
@@ -1648,7 +1885,7 @@ async function pullTeams(r,quiet){
     if(codes.length){const n0=r.T.length;await ingest(r,codes,true);ch+=r.T.length-n0}
     else if(ch)await saveReg(r);
     if(ch){render();if(!quiet)toast(ch+' update'+(ch===1?'':'s'),'ok')}else if(!quiet)toast('Up to date','ok');
-  }catch(e){if(!quiet)toast(e.message,'err')}
+  }catch(e){if(r.adm&&/not allowed/i.test(e.message)){if(!r._rv){r._rv=1;toast('Owner removed your admin access','err')}}else if(!quiet)toast(e.message,'err')}
 }
 let pollT=0;
 function autoPull(){
@@ -1696,7 +1933,7 @@ function startJoinPoll(){const sig=()=>JSON.stringify(S.join)+'|'+(S.jinfo&&S.ji
     try{const x=await api(S.jbase+'?'+new URLSearchParams({a:'reg',id:S.join.i}));const j=cleanJ(x.cfg);if(j){S.join=j;S.jinfo={st:x.st,full:!!x.full,taken:x.taken||{}}}}catch(e){}
     await teamStatus();if(sig()!==a)render()},12000)}
 
-const GS_CODE="// TS Tools: Google Sheet backend v4 (one table per registration, auto-full, admin code)\n// Setup: Extensions > Apps Script > paste this > Deploy > Manage deployments > Edit > New version > Deploy\n// Execute as: Me   |   Who has access: Anyone   -> Web app URL (ends with /exec)\nconst RH=['id','token','config','status','updated','group','tab','acode'];\nconst TH=['id','tid','team','tag','captain','whatsapp','status','slot','drops','created','data','code'];\nfunction tab_(n,h){const ss=SpreadsheetApp.getActiveSpreadsheet();let s=ss.getSheetByName(n);if(!s){s=ss.insertSheet(n);s.appendRow(h);s.setFrozenRows(1)}return s}\nfunction out_(o){return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON)}\nfunction key_(s){return String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'')}\nfunction safe_(s){s=String(s||'');return /^[=+\\-@]/.test(s)?\"'\"+s:s}\nfunction L_(s){return (String(s||'').match(/[\\p{L}\\p{N}]/u)||['x'])[0]}\nfunction reg_(id){const v=tab_('Registrations',RH).getDataRange().getValues();for(let i=1;i<v.length;i++)if(String(v[i][0])===id)return{row:i+1,tok:String(v[i][1]),cfg:v[i][2],st:String(v[i][3]),grp:String(v[i][5]||''),tab:String(v[i][6]||''),ac:String(v[i][7]||''),upd:v[i][4]?new Date(v[i][4]).getTime():0};return null}\nfunction view_(id,cfg){\n  const RS=tab_('Registrations',RH),R=reg_(id);if(!R)return;\n  const ss=SpreadsheetApp.getActiveSpreadsheet();\n  const base=(String(cfg.n||'Registration').replace(/[\\[\\]\\*\\?:\\/\\\\]/g,' ').trim().slice(0,80))||'Registration';\n  let nm=R.tab,sh=nm?ss.getSheetByName(nm):null;\n  if(!sh){nm=base;if(ss.getSheetByName(nm))nm=base.slice(0,70)+' '+id.slice(-4);sh=ss.getSheetByName(nm)||ss.insertSheet(nm)}\n  else if(nm!==base&&!ss.getSheetByName(base)){sh.setName(base);nm=base}\n  if(nm!==R.tab){RS.getRange(1,7).setValue('tab');RS.getRange(R.row,7).setValue(nm)}\n  const T=tab_('Teams',TH).getDataRange().getValues().slice(1).filter(r=>String(r[0])===id&&r[6]!=='x'&&r[6]!=='w');\n  T.sort((a,b)=>((a[6]==='a'?0:1)-(b[6]==='a'?0:1))||((Number(a[7])||0)-(Number(b[7])||0)));\n  const H=['Sno','Slot','Status','Team code','Team name','Tag','Captain','WhatsApp','Drops','Registered'];\n  const rows=T.map((r,i)=>{let d='';try{const o=JSON.parse(r[8]||'{}');d=Object.keys(o).map(k=>k+': '+o[k]).join(', ')}catch(e){}\n    return [i+1,Number(r[7])||'',r[6]==='a'?'Approved':'Pending',r[11]||'',r[2],r[3],r[4],\"'\"+String(r[5]).replace(/^'/,''),d,r[9]]});\n  sh.clear();sh.getRange(1,1,1,H.length).setValues([H]).setFontWeight('bold');sh.setFrozenRows(1);\n  if(rows.length)sh.getRange(2,1,rows.length,H.length).setValues(rows);\n}\nfunction doGet(e){const p=e.parameter||{};try{\n  if(p.a==='ping')return out_({ok:true});\n  const id=String(p.id||''),R=reg_(id);if(!R)return out_({ok:false,err:'Registration not found'});\n  const T=tab_('Teams',TH).getDataRange().getValues().slice(1).filter(r=>String(r[0])===id);\n  if(p.a==='admin'){\n    if(p.code){const ca=CacheService.getScriptCache(),fk='af_'+id,fc=Number(ca.get(fk)||0);\n      if(fc>=8)return out_({ok:false,err:'Too many wrong codes. Try again in 10 minutes.'});\n      if(!R.ac||key_(p.code)!==key_(R.ac)){ca.put(fk,String(fc+1),600);return out_({ok:false,err:'Wrong admin code'})}\n      return out_({ok:true,cfg:JSON.parse(R.cfg),st:R.st,grp:R.grp,tok:R.tok})}\n    if(String(p.tok)!==R.tok)return out_({ok:false,err:'Not allowed'});return out_({ok:true,cfg:JSON.parse(R.cfg),st:R.st,grp:R.grp})}\n  if(p.a==='reg'){const cfg=JSON.parse(R.cfg);delete cfg.ax;const a=T.filter(r=>r[6]!=='x'&&r[6]!=='w').length;const tk={};T.forEach(r=>{if(r[6]==='x'||r[6]==='w')return;let d={};try{d=JSON.parse(r[8]||'{}')}catch(e){}Object.keys(d).forEach(m=>{(tk[m]=tk[m]||[]).push(d[m])})});return out_({ok:true,cfg:cfg,st:R.st,filled:a,full:a>=Number(cfg.N),taken:cfg.dm==='s'?tk:{}})}\n  if(p.a==='team'){const r=T.find(x=>String(x[1])===String(p.tid));return r?out_({ok:true,s:r[6],k:Number(r[7])||0,d:JSON.parse(r[8]||'{}'),g:r[6]==='a'?R.grp:'',cd:String(r[11]||'')}):out_({ok:false,err:'Team not found'})}\n  if(p.a==='teams'){if(String(p.tok)!==R.tok)return out_({ok:false,err:'Not allowed'});return out_({ok:true,upd:R.upd,teams:T.map(r=>({tid:String(r[1]),s:r[6],k:Number(r[7])||0,cd:String(r[11]||''),d:r[8],n:String(r[2]),tg:String(r[3]),c:String(r[4]),wa:String(r[5]).replace(/^'/,''),o:r[10]}))})}\n  return out_({ok:false,err:'Unknown request'});\n}catch(x){return out_({ok:false,err:String(x)})}}\nfunction doPost(e){const L=LockService.getScriptLock();try{\n  L.waitLock(20000);\n  const b=JSON.parse(e.postData.contents),id=String(b.id||'');\n  const RS=tab_('Registrations',RH),TS=tab_('Teams',TH);let R=reg_(id);\n  if(b.a==='sync'){const cfg=b.cfg||{};\n    if(!R)RS.appendRow([id,String(b.tok),JSON.stringify(cfg),cfg.st||'Open',new Date(),String(b.grp||''),'',String(b.ac||'')]);\n    else{if(String(b.tok)!==R.tok)return out_({ok:false,err:'Not allowed'});RS.getRange(R.row,3,1,4).setValues([[JSON.stringify(cfg),cfg.st||'Open',new Date(),String(b.grp||'')]]);\n      if(b.ac&&b.ac!==R.ac){RS.getRange(1,8).setValue('acode');RS.getRange(R.row,8).setValue(String(b.ac))}}\n    const v=TS.getDataRange().getValues();let ch=false;const m={};\n    for(let i=1;i<v.length;i++)if(String(v[i][0])===id)m[String(v[i][1])]=i;\n    (b.teams||[]).forEach(t=>{const i=m[String(t.tid)];if(i===undefined)return;const d=JSON.stringify(t.d||{});if(v[i][6]!==t.s||Number(v[i][7])!==t.k||v[i][8]!==d){v[i][6]=t.s;v[i][7]=t.k;v[i][8]=d;ch=true}\n      if(t.n!==undefined&&(String(v[i][2])!==String(t.n)||String(v[i][3])!==String(t.tg||'')||String(v[i][4])!==String(t.c||'')||String(v[i][5]).replace(/^'/,'')!==String(t.wa||''))){v[i][2]=t.n;v[i][3]=t.tg||'';v[i][4]=t.c||'';v[i][5]=t.wa||'';v[i].ed=1;ch=true}});\n    (b.rm||[]).forEach(tid=>{const i=m[String(tid)];if(i!==undefined&&v[i][6]!=='x'){v[i][6]='x';ch=true}});\n    if(ch&&v.length>1){TS.getRange(2,7,v.length-1,3).setValues(v.slice(1).map(r=>[r[6],r[7],r[8]]));v.slice(1).forEach((r,j)=>{if(r.ed)TS.getRange(j+2,3,1,4).setValues([[safe_(r[2]),safe_(r[3]),safe_(r[4]),\"'\"+String(r[5]).replace(/^'/,'')]])})}\n    view_(id,cfg);\n    return out_({ok:true});\n  }\n  if(!R)return out_({ok:false,err:'Registration not found'});\n  const cfg=JSON.parse(R.cfg);\n  if(b.a==='submit'){\n    if(R.st==='Closed'||R.st==='Paused')return out_({ok:false,err:'Registration is closed'});\n    const o=b.o||{},name=String(o.n||'').trim().slice(0,60);if(!name)return out_({ok:false,err:'Enter your team name'});\n    const all=TS.getDataRange().getValues().slice(1).filter(r=>String(r[0])===id);\n    const live=all.filter(r=>r[6]!=='x'&&r[6]!=='w');\n    if(live.length>=Number(cfg.N))return out_({ok:false,err:'Registration is full. All slots are taken.'});\n    if(live.some(r=>key_(r[2])===key_(name)))return out_({ok:false,err:'That team name is already registered'});\n    if(cfg.dm==='s'){const td={};live.forEach(r=>{let d={};try{d=JSON.parse(r[8]||'{}')}catch(e){}Object.keys(d).forEach(m=>{td[m+'|'+d[m]]=1})});const od=o.d||{};for(const m in od)if(td[m+'|'+od[m]])return out_({ok:false,err:od[m]+' drop is already taken. Choose another.'})}\n    const used={};all.forEach(r=>{used[String(r[11])]=1});\n    let cd,n=0;do{cd=L_(cfg.n).toUpperCase()+L_(name).toLowerCase()+'-'+(1000+Math.floor(Math.random()*9000));n++}while(used[cd]&&n<60);\n    let st='p',k=0;\n    if(cfg.au){const lo=Number(cfg.sl0)||1,hi=Number(cfg.sl1)||Number(cfg.N),tk={};live.forEach(r=>{if(r[6]==='a')tk[Number(r[7])]=1});\n      for(let i=lo;i<=hi;i++)if(!tk[i]){k=i;break}\n      if(k)st='a'}\n    o.cd=cd;let data=JSON.stringify(o);if(data.length>45000){o.l='';data=JSON.stringify(o)}\n    const tid='t'+Utilities.getUuid().replace(/-/g,'').slice(0,12);\n    TS.getRange(1,12).setValue('code');\n    TS.appendRow([id,tid,safe_(name),safe_(o.tag),safe_(o.c),\"'\"+String(o.wa||''),st,k,JSON.stringify(o.d||{}),new Date(),data,cd]);\n    view_(id,cfg);\n    return out_({ok:true,tid:tid,cd:cd,s:st,k:k,g:st==='a'?R.grp:''});\n  }\n  if(b.a==='wd'){const v=TS.getDataRange().getValues();\n    for(let i=1;i<v.length;i++)if(String(v[i][0])===id&&String(v[i][1])===String(b.tid)){if(v[i][6]!=='x')TS.getRange(i+1,7).setValue('w');view_(id,cfg);return out_({ok:true})}\n    return out_({ok:false,err:'Team not found'});\n  }\n  return out_({ok:false,err:'Unknown request'});\n}catch(x){return out_({ok:false,err:String(x)})}finally{try{L.releaseLock()}catch(z){}}}\n";
+const GS_CODE="// TS Tools: Google Sheet backend v5 (one table per registration, auto-full, fixed admin code, named admins)\n// Setup: Extensions > Apps Script > paste this > Deploy > Manage deployments > Edit > New version > Deploy\n// Execute as: Me   |   Who has access: Anyone   -> Web app URL (ends with /exec)\nconst RH=['id','token','config','status','updated','group','tab','acode','admins'];\nconst TH=['id','tid','team','tag','captain','whatsapp','status','slot','drops','created','data','code'];\nfunction tab_(n,h){const ss=SpreadsheetApp.getActiveSpreadsheet();let s=ss.getSheetByName(n);if(!s){s=ss.insertSheet(n);s.appendRow(h);s.setFrozenRows(1)}return s}\nfunction out_(o){return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON)}\nfunction key_(s){return String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'')}\nfunction uk_(s){return String(s||'').trim().toLowerCase()}\nfunction safe_(s){s=String(s||'');return /^[=+\\-@]/.test(s)?\"'\"+s:s}\nfunction L_(s){return (String(s||'').match(/[\\p{L}\\p{N}]/u)||['x'])[0]}\nfunction reg_(id){const v=tab_('Registrations',RH).getDataRange().getValues();for(let i=1;i<v.length;i++)if(String(v[i][0])===id){let ad=[];try{ad=JSON.parse(v[i][8]||'[]')}catch(e){}if(!Array.isArray(ad))ad=[];return{row:i+1,tok:String(v[i][1]),cfg:v[i][2],st:String(v[i][3]),grp:String(v[i][5]||''),tab:String(v[i][6]||''),ac:String(v[i][7]||''),adm:ad,upd:v[i][4]?new Date(v[i][4]).getTime():0}}return null}\nfunction role_(R,tok){tok=String(tok||'');if(!tok)return '';if(tok===R.tok)return 'o';if(R.adm.some(a=>a.t===tok))return 'a';return ''}\nfunction setAdm_(R,ad){const RS=tab_('Registrations',RH);RS.getRange(1,9).setValue('admins');RS.getRange(R.row,9).setValue(JSON.stringify(ad))}\nfunction view_(id,cfg){\n  const RS=tab_('Registrations',RH),R=reg_(id);if(!R)return;\n  const ss=SpreadsheetApp.getActiveSpreadsheet();\n  const base=(String(cfg.n||'Registration').replace(/[\\[\\]\\*\\?:\\/\\\\]/g,' ').trim().slice(0,80))||'Registration';\n  let nm=R.tab,sh=nm?ss.getSheetByName(nm):null;\n  if(!sh){nm=base;if(ss.getSheetByName(nm))nm=base.slice(0,70)+' '+id.slice(-4);sh=ss.getSheetByName(nm)||ss.insertSheet(nm)}\n  else if(nm!==base&&!ss.getSheetByName(base)){sh.setName(base);nm=base}\n  if(nm!==R.tab){RS.getRange(1,7).setValue('tab');RS.getRange(R.row,7).setValue(nm)}\n  const T=tab_('Teams',TH).getDataRange().getValues().slice(1).filter(r=>String(r[0])===id&&r[6]!=='x'&&r[6]!=='w');\n  T.sort((a,b)=>((a[6]==='a'?0:1)-(b[6]==='a'?0:1))||((Number(a[7])||0)-(Number(b[7])||0)));\n  const H=['Sno','Slot','Status','Team code','Team name','Tag','Captain','WhatsApp','Drops','Registered'];\n  const rows=T.map((r,i)=>{let d='';try{const o=JSON.parse(r[8]||'{}');d=Object.keys(o).map(k=>k+': '+o[k]).join(', ')}catch(e){}\n    return [i+1,Number(r[7])||'',r[6]==='a'?'Approved':'Pending',r[11]||'',r[2],r[3],r[4],\"'\"+String(r[5]).replace(/^'/,''),d,r[9]]});\n  sh.clear();sh.getRange(1,1,1,H.length).setValues([H]).setFontWeight('bold');sh.setFrozenRows(1);\n  if(rows.length)sh.getRange(2,1,rows.length,H.length).setValues(rows);\n}\nfunction doGet(e){const p=e.parameter||{};try{\n  if(p.a==='ping')return out_({ok:true});\n  const id=String(p.id||''),R=reg_(id);if(!R)return out_({ok:false,err:'Registration not found'});\n  const T=tab_('Teams',TH).getDataRange().getValues().slice(1).filter(r=>String(r[0])===id);\n  if(p.a==='admin'){\n    if(p.code){\n      const ca=CacheService.getScriptCache(),fk='af_'+id,fc=Number(ca.get(fk)||0);\n      if(fc>=8)return out_({ok:false,err:'Too many wrong codes. Try again in 10 minutes.'});\n      if(!R.ac||key_(p.code)!==key_(R.ac)){ca.put(fk,String(fc+1),600);return out_({ok:false,err:'Wrong admin code'})}\n      const un=String(p.u||'').replace(/[\\u0000-\\u001f]/g,'').trim().slice(0,30);\n      if(!un)return out_({ok:false,err:'Enter your username'});\n      const L=LockService.getScriptLock();\n      try{L.waitLock(20000);\n        const R2=reg_(id);\n        if(R2.adm.some(a=>uk_(a.u)===uk_(un)))return out_({ok:false,err:'This username is already used. Choose another.'});\n        if(R2.adm.length>=20)return out_({ok:false,err:'Admin limit reached (20). Ask the owner to remove someone.'});\n        const at='A'+Utilities.getUuid().replace(/-/g,'')+Utilities.getUuid().replace(/-/g,'').slice(0,8);\n        R2.adm.push({u:un,t:at,ts:Date.now()});setAdm_(R2,R2.adm);\n        return out_({ok:true,cfg:JSON.parse(R2.cfg),st:R2.st,grp:R2.grp,tok:at})\n      }finally{try{L.releaseLock()}catch(z){}}}\n    if(!role_(R,p.tok))return out_({ok:false,err:'Not allowed'});return out_({ok:true,cfg:JSON.parse(R.cfg),st:R.st,grp:R.grp})}\n  if(p.a==='admins'){if(role_(R,p.tok)!=='o')return out_({ok:false,err:'Only the owner can see admins'});return out_({ok:true,list:R.adm.map(a=>({u:a.u,ts:a.ts}))})}\n  if(p.a==='reg'){const cfg=JSON.parse(R.cfg);delete cfg.ax;const a=T.filter(r=>r[6]!=='x'&&r[6]!=='w').length;const tk={};T.forEach(r=>{if(r[6]==='x'||r[6]==='w')return;let d={};try{d=JSON.parse(r[8]||'{}')}catch(e){}Object.keys(d).forEach(m=>{(tk[m]=tk[m]||[]).push(d[m])})});return out_({ok:true,cfg:cfg,st:R.st,filled:a,full:a>=Number(cfg.N),taken:cfg.dm==='s'?tk:{}})}\n  if(p.a==='team'){const r=T.find(x=>String(x[1])===String(p.tid));return r?out_({ok:true,s:r[6],k:Number(r[7])||0,d:JSON.parse(r[8]||'{}'),g:r[6]==='a'?R.grp:'',cd:String(r[11]||'')}):out_({ok:false,err:'Team not found'})}\n  if(p.a==='teams'){if(!role_(R,p.tok))return out_({ok:false,err:'Not allowed'});return out_({ok:true,upd:R.upd,teams:T.map(r=>({tid:String(r[1]),s:r[6],k:Number(r[7])||0,cd:String(r[11]||''),d:r[8],n:String(r[2]),tg:String(r[3]),c:String(r[4]),wa:String(r[5]).replace(/^'/,''),o:r[10]}))})}\n  return out_({ok:false,err:'Unknown request'});\n}catch(x){return out_({ok:false,err:String(x)})}}\nfunction doPost(e){const L=LockService.getScriptLock();try{\n  L.waitLock(20000);\n  const b=JSON.parse(e.postData.contents),id=String(b.id||'');\n  const RS=tab_('Registrations',RH),TS=tab_('Teams',TH);let R=reg_(id);\n  if(b.a==='sync'){const cfg=b.cfg||{};let ac='';\n    if(!R){RS.appendRow([id,String(b.tok),JSON.stringify(cfg),cfg.st||'Open',new Date(),String(b.grp||''),'',String(b.ac||''),'[]']);ac=String(b.ac||'')}\n    else{const ro=role_(R,b.tok);if(!ro)return out_({ok:false,err:'Not allowed'});\n      RS.getRange(R.row,3,1,4).setValues([[JSON.stringify(cfg),cfg.st||'Open',new Date(),String(b.grp||'')]]);\n      ac=R.ac;\n      if(ro==='o'){\n        if(b.ac&&!R.ac){RS.getRange(1,8).setValue('acode');RS.getRange(R.row,8).setValue(String(b.ac));ac=String(b.ac)}\n        if(b.ntok&&String(b.ntok).length>=16){RS.getRange(R.row,2).setValue(String(b.ntok))}}}\n    const v=TS.getDataRange().getValues();let ch=false;const m={};\n    for(let i=1;i<v.length;i++)if(String(v[i][0])===id)m[String(v[i][1])]=i;\n    (b.teams||[]).forEach(t=>{const i=m[String(t.tid)];if(i===undefined)return;const d=JSON.stringify(t.d||{});if(v[i][6]!==t.s||Number(v[i][7])!==t.k||v[i][8]!==d){v[i][6]=t.s;v[i][7]=t.k;v[i][8]=d;ch=true}\n      if(t.n!==undefined&&(String(v[i][2])!==String(t.n)||String(v[i][3])!==String(t.tg||'')||String(v[i][4])!==String(t.c||'')||String(v[i][5]).replace(/^'/,'')!==String(t.wa||''))){v[i][2]=t.n;v[i][3]=t.tg||'';v[i][4]=t.c||'';v[i][5]=t.wa||'';v[i].ed=1;ch=true}});\n    (b.rm||[]).forEach(tid=>{const i=m[String(tid)];if(i!==undefined&&v[i][6]!=='x'){v[i][6]='x';ch=true}});\n    if(ch&&v.length>1){TS.getRange(2,7,v.length-1,3).setValues(v.slice(1).map(r=>[r[6],r[7],r[8]]));v.slice(1).forEach((r,j)=>{if(r.ed)TS.getRange(j+2,3,1,4).setValues([[safe_(r[2]),safe_(r[3]),safe_(r[4]),\"'\"+String(r[5]).replace(/^'/,'')]])})}\n    view_(id,cfg);\n    return out_({ok:true,ac:ac});\n  }\n  if(!R)return out_({ok:false,err:'Registration not found'});\n  const cfg=JSON.parse(R.cfg);\n  if(b.a==='rmadmin'){\n    const ro=role_(R,b.tok);if(!ro)return out_({ok:false,err:'Not allowed'});\n    if(b.all){if(ro!=='o')return out_({ok:false,err:'Only the owner can do this'});setAdm_(R,[]);return out_({ok:true})}\n    const u=uk_(b.u);\n    if(ro!=='o'&&!R.adm.some(a=>uk_(a.u)===u&&a.t===String(b.tok)))return out_({ok:false,err:'Only the owner can remove admins'});\n    setAdm_(R,R.adm.filter(a=>uk_(a.u)!==u));return out_({ok:true});\n  }\n  if(b.a==='submit'){\n    if(R.st==='Closed'||R.st==='Paused')return out_({ok:false,err:'Registration is closed'});\n    const o=b.o||{},name=String(o.n||'').trim().slice(0,60);if(!name)return out_({ok:false,err:'Enter your team name'});\n    const all=TS.getDataRange().getValues().slice(1).filter(r=>String(r[0])===id);\n    const live=all.filter(r=>r[6]!=='x'&&r[6]!=='w');\n    if(live.length>=Number(cfg.N))return out_({ok:false,err:'Registration is full. All slots are taken.'});\n    if(live.some(r=>key_(r[2])===key_(name)))return out_({ok:false,err:'That team name is already registered'});\n    if(cfg.dm==='s'){const td={};live.forEach(r=>{let d={};try{d=JSON.parse(r[8]||'{}')}catch(e){}Object.keys(d).forEach(m=>{td[m+'|'+d[m]]=1})});const od=o.d||{};for(const m in od)if(td[m+'|'+od[m]])return out_({ok:false,err:od[m]+' drop is already taken. Choose another.'})}\n    const used={};all.forEach(r=>{used[String(r[11])]=1});\n    let cd,n=0;do{cd=L_(cfg.n).toUpperCase()+L_(name).toLowerCase()+'-'+(1000+Math.floor(Math.random()*9000));n++}while(used[cd]&&n<60);\n    let st='p',k=0;\n    if(cfg.au){const lo=Number(cfg.sl0)||1,hi=Number(cfg.sl1)||Number(cfg.N),tk={};live.forEach(r=>{if(r[6]==='a')tk[Number(r[7])]=1});\n      for(let i=lo;i<=hi;i++)if(!tk[i]){k=i;break}\n      if(k)st='a'}\n    o.cd=cd;let data=JSON.stringify(o);if(data.length>45000){o.l='';data=JSON.stringify(o)}\n    const tid='t'+Utilities.getUuid().replace(/-/g,'').slice(0,12);\n    TS.getRange(1,12).setValue('code');\n    TS.appendRow([id,tid,safe_(name),safe_(o.tag),safe_(o.c),\"'\"+String(o.wa||''),st,k,JSON.stringify(o.d||{}),new Date(),data,cd]);\n    view_(id,cfg);\n    return out_({ok:true,tid:tid,cd:cd,s:st,k:k,g:st==='a'?R.grp:''});\n  }\n  if(b.a==='wd'){const v=TS.getDataRange().getValues();\n    for(let i=1;i<v.length;i++)if(String(v[i][0])===id&&String(v[i][1])===String(b.tid)){if(v[i][6]!=='x')TS.getRange(i+1,7).setValue('w');view_(id,cfg);return out_({ok:true})}\n    return out_({ok:false,err:'Team not found'});\n  }\n  return out_({ok:false,err:'Unknown request'});\n}catch(x){return out_({ok:false,err:String(x)})}finally{try{L.releaseLock()}catch(z){}}}\n";
 /* ============ round 3: help, theme, listed ============ */
 const listed=r=>approved(r).filter(t=>t.k>=(r.sl0||1)&&t.k<=(r.sl1||r.N));
 const thm=()=>S.designs.find(d=>d.key===S.designKey)||null;
