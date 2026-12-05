@@ -1665,20 +1665,28 @@ async function ingest(r,codes,quiet){
   await saveReg(r);render();
   if(!quiet)toast(ok+' team'+(ok===1?'':'s')+' added'+(dup?' · '+dup+' duplicate':'')+(bad?' · '+bad+' invalid':'')+(full?' · '+full+' skipped':'')+(dupI?' · '+dupI+' repeated IGN':''),ok?'ok':'err');
 }
-const pcBtn=r=>h('button',{class:'btn primary wide',style:'margin-top:10px',type:'button',onclick:()=>exportPC(r)},'Download .pc file');
-async function exportPC(r){
-  const ap=approved(r);
-  if(!ap.length){toast('Approve some teams first','err');return}
-  const name=cl(r.n,60),data={tournament:{name,roundRobinGroups:[],killPoint:1,isCached:false,isMerged:false,timestamp:Date.now()},teamEntities:ap.map((t,i)=>({name:cl(t.n,80),tournamentName:name,slotNumber:t.k,logo:t.logo||'',tag:cl(t.tag,20),id:i+1})),players:[],pointSystemEntity:pointRows(PRESETS[r.g==='Free Fire'?'ff':'bgmi'].pts,name,1),matchData:[],eventDetails:{primaryKey:name,eventName:name,organiserName:cl(r.org,40),subName:'',socialMedias:[{type:'Instagram',link:''}],updatedAt:Date.now()},teamLogosCount:ap.filter(t=>t.logo).length,playerLogosCount:0};
-  const f=new File([toPC(data)],safeFile(r.n)+'_'+String(Math.floor(1000+Math.random()*9000))+'.pc',{type:'application/octet-stream'});
-  try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:r.n});return}}catch(e){if(e&&e.name==='AbortError')return}
-  download(f,f.name);toast('.pc file downloading ('+ap.length+' teams)','ok');
+const pcBtn=r=>h('div',{class:'two',style:'margin-top:10px'},h('button',{class:'btn primary',type:'button',onclick:()=>exportPC(r)},'Download .pc file'),h('button',{class:'btn ghost',type:'button',onclick:()=>exportPC(r,true)},'Share .pc file'));
+function pcData(r,name,ap){
+  const ig=cl(r.ig,200).trim();
+  return{tournament:{name,roundRobinGroups:[],killPoint:1,isCached:false,isMerged:false,timestamp:Date.now()},teamEntities:ap.map((t,i)=>({name:cl(t.n,80),tournamentName:name,slotNumber:t.k,logo:t.logo||'',tag:cl(t.tag,20),id:i+1})),players:[],pointSystemEntity:pointRows(PRESETS[r.g==='Free Fire'?'ff':'bgmi'].pts,name,1),matchData:[],eventDetails:{primaryKey:name,eventName:name,organiserName:cl(r.org,40),subName:cl(r.se,30),socialMedias:[{type:'Instagram',link:ig}],updatedAt:Date.now()},teamLogosCount:ap.filter(t=>t.logo).length,playerLogosCount:0};
+}
+async function exportPC(r,share){
+  try{
+    const ap=approved(r);
+    if(!ap.length){toast('Approve some teams first','err');return}
+    const name=cl(r.n,60),data=pcData(r,name,ap);
+    const f=new File([toPC(data)],safeFile(r.n)+'_'+String(Math.floor(1000+Math.random()*9000))+'.pc',{type:'application/octet-stream'});
+    if(share){
+      if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:r.n});return}catch(e){if(e&&e.name==='AbortError')return}}
+      toast('Sharing not supported here. Downloading instead.')
+    }
+    download(f,f.name);toast('.pc file downloading ('+ap.length+' teams)','ok');
+  }catch(e){toast('Could not create .pc file: '+(e&&e.message||e),'err')}
 }
 async function makeTable(r){
-  const ap=r.T.filter(t=>t.k).sort((a,b)=>a.k-b.k);
+  const ap=approved(r);
   if(!ap.length){toast('Approve some teams first','err');return}
-  const name=uniqueName(r.n);
-  const data={tournament:{name,roundRobinGroups:[],killPoint:1,isCached:false,isMerged:false,timestamp:Date.now()},teamEntities:ap.map((t,i)=>({name:cl(t.n,80),tournamentName:name,slotNumber:t.k,logo:t.logo||'',tag:cl(t.tag,20),id:i+1})),players:[],pointSystemEntity:pointRows(PRESETS[r.g==='Free Fire'?'ff':'bgmi'].pts,name,1),matchData:[],eventDetails:{primaryKey:name,eventName:name,organiserName:'',subName:'',socialMedias:[{type:'Instagram',link:''}],updatedAt:Date.now()},teamLogosCount:0,playerLogosCount:0};
+  const name=uniqueName(cl(r.n,60)),data=pcData(r,name,ap);
   await saveEvent(data);toast('Point table created with '+ap.length+' teams','ok');go('home');
 }
 async function delReg(r){if(!await ask('Delete this registration?','Its teams and slots will be removed from this phone.','Delete','danger'))return;await DB.del('regs',r.key);S.regs=S.regs.filter(x=>x!==r);go('reg')}
