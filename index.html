@@ -331,6 +331,8 @@ function normalize(raw){
     pointSystemEntity:arr('pointSystemEntity',200).map(x=>({id:ni(x.id,0,1e9,0),tournamentName:name,position:ni(x.position,0,99,0),points:Number.isFinite(+x.points)?+x.points:0})),
     matchData:arr('matchData',20000).map(x=>({teamName:cl(x.teamName,80),tournamentName:name,matchNumber:ni(x.matchNumber,0,999,0),position:ni(x.position,0,99,0),kills:ni(x.kills,0,999,0),isCached:!!x.isCached})),
     eventDetails:{primaryKey:name,eventName:cl(ed.eventName,120),organiserName:cl(ed.organiserName,120),subName:cl(ed.subName,120),socialMedias:(Array.isArray(ed.socialMedias)?ed.socialMedias:[]).slice(0,10).filter(x=>x&&typeof x==='object').map(x=>({type:cl(x.type,30),link:cl(x.link,200)})),updatedAt:Number.isFinite(+ed.updatedAt)?+ed.updatedAt:Date.now()},
+    adjust:(Array.isArray(raw.adjust)?raw.adjust:[]).slice(0,500).filter(x=>x&&typeof x==='object').map(x=>({teamName:cl(x.teamName,80),points:ni(x.points,-9999,9999,0),note:cl(x.note,60)})),
+    sortBy:['pp','k','w'].includes(raw.sortBy)?raw.sortBy:'',
     teamLogosCount:ni(raw.teamLogosCount,0,9999,0),
     playerLogosCount:ni(raw.playerLogosCount,0,9999,0)
   };
@@ -400,7 +402,7 @@ function standings(d){
   const pts=new Map(d.pointSystemEntity.map(p=>[p.position,p.points]));
   const kp=Number(d.tournament.killPoint)||0;
   const rows=new Map();
-  d.teamEntities.forEach(t=>rows.set(norm(t.name),{name:t.name,logo:t.logo||'',m:0,w:0,pp:0,k:0,tot:0}));
+  d.teamEntities.forEach(t=>rows.set(norm(t.name),{name:t.name,logo:t.logo||'',m:0,w:0,pp:0,k:0,tot:0,adj:0}));
   d.matchData.forEach(m=>{
     if(!(m.position>0||m.kills>0))return;
     let r=rows.get(norm(m.teamName));
@@ -408,8 +410,10 @@ function standings(d){
     r.m++;if(m.position===1)r.w++;r.pp+=pts.get(m.position)||0;r.k+=m.kills;
   });
   const out=[...rows.values()];
-  out.forEach(r=>r.tot=r.pp+r.k*kp);
-  out.sort((a,b)=>b.tot-a.tot||b.w-a.w||b.pp-a.pp||b.k-a.k||a.name.localeCompare(b.name));
+  (d.adjust||[]).forEach(a=>{const r=rows.get(norm(a.teamName));if(r)r.adj+=a.points});
+  out.forEach(r=>r.tot=r.pp+r.k*kp+(r.adj||0));
+  const sk=d.sortBy;
+  out.sort((a,b)=>(sk?b[sk]-a[sk]:0)||b.tot-a.tot||b.w-a.w||b.pp-a.pp||b.k-a.k||a.name.localeCompare(b.name));
   return out;
 }
 const matchCount=d=>new Set(d.matchData.filter(m=>m.position>0||m.kills>0).map(m=>m.matchNumber)).size;
@@ -472,13 +476,14 @@ function render(reset){
   else if(S.view==='tcrop')v=viewTableCrop();
   else if(S.view==='tres')v=viewTableRes();
   else if(S.view==='tposter')v=viewTablePoster();
+  else if(S.view==='tteam')v=viewTeamPage();
   else v=viewHome();
   app.replaceChildren(h('div',{class:'app'},v,S.selMode&&S.view==='home'?actionBar():(S.view==='event'||S.view==='join'||S.view==='tres'?null:navBar())));
   if(!reset)window.scrollTo(0,y);
   if(S.view==='rmg')autoPull();
 }
 function navBar(){
-  const act=S.view==='about'?'me':(S.view==='rnew'||S.view==='rmg'||S.view==='redit')?'reg':['tnew','tadd','tteams','tscan','tcrop','tres','tposter'].includes(S.view)?'pt':S.view;
+  const act=S.view==='about'?'me':(S.view==='rnew'||S.view==='rmg'||S.view==='redit')?'reg':['tnew','tadd','tteams','tscan','tcrop','tres','tposter','tteam'].includes(S.view)?'pt':S.view;
   const b=(k,label,ic)=>h('button',{class:act===k?'on':'',type:'button','aria-current':act===k?'page':null,onclick:()=>go(k)},svg(ic),label);
   return h('nav',{'aria-label':'Main'},b('home','Home',I.home),b('reg','Registration',I.reg),b('pt','Point Table',I.pt),b('me','Me',I.me));
 }
@@ -1023,6 +1028,7 @@ function viewTableRes(){
     const v=await modal({title:r.t.name+': slot',body:[h('p',{class:'hint',text:'Actual slot: '+r.t.slotNumber+'. Change it for this match only, or for good.'}),h('label',null,'Slot number',inp)],
       actions:[{label:'Cancel',value:null},{label:'This match only',value:()=>({m:'m',n:ni(inp.value,1,999,0)})},{label:'Always',kind:'primary',value:()=>({m:'a',n:ni(inp.value,1,999,0)})}]});
     if(!v||!v.n)return;
+    if(v.m==='a'&&v.n>48){toast('Slot must be 1 to 48','err');return}
     const o=rows.find(q=>q!==r&&q.slot===v.n);
     if(o){toast('Slot '+v.n+' is used by '+o.t.name,'err');return}
     const ov=ovGet(ev.key);
@@ -1222,7 +1228,7 @@ function viewEvent(){
   if(!ev){S.view='home';return viewHome()}
   const d=ev.data,rows=standings(d);
   const tbl=h('table',null,h('thead',null,h('tr',null,h('th',{text:'#'}),h('th',{class:'l',text:'Team'}),h('th',{text:'M'}),h('th',{text:'WWCD'}),h('th',{text:'Place'}),h('th',{text:'Kills'}),h('th',{text:'Total'}))),
-    h('tbody',null,rows.map((r,i)=>h('tr',null,h('td',{text:String(i+1)}),h('td',{class:'l'},r.logo?h('img',{src:r.logo,alt:'',style:'width:22px;height:22px;border-radius:50%;vertical-align:middle;margin-right:6px;object-fit:cover'}):null,r.name),h('td',{text:String(r.m)}),h('td',{text:String(r.w)}),h('td',{text:String(r.pp)}),h('td',{text:String(r.k)}),h('td',{class:'tot',text:String(r.tot)})))));
+    h('tbody',null,rows.map((r,i)=>h('tr',{style:'cursor:pointer',onclick:()=>{S.teamOpen=r.name;go('tteam',ev.key)}},h('td',{text:String(i+1)}),h('td',{class:'l'},r.logo?h('img',{src:r.logo,alt:'',style:'width:22px;height:22px;border-radius:50%;vertical-align:middle;margin-right:6px;object-fit:cover'}):null,r.name),h('td',{text:String(r.m)}),h('td',{text:String(r.w)}),h('td',{text:String(r.pp)}),h('td',{text:String(r.k)}),h('td',{class:'tot',text:String(r.tot)})))));
   return h('div',{class:'page'},pageHead(d.tournament.name),
     h('div',{class:'evbox'},
       h('div',{class:'hint',text:'Teams: '+d.teamEntities.length+' \u00b7 Matches: '+matchCount(d)+' \u00b7 Kill point: '+d.tournament.killPoint}),
@@ -1234,8 +1240,8 @@ function viewEvent(){
         h('button',{class:'evsec',type:'button',onclick:()=>shareEvents([ev.key])},svg(I.share),'Share'),
         h('button',{class:'evsec',type:'button',onclick:()=>{S.ptd=null;S.ptn=null;S.ptf=null;go('tnew',ev.key)}},svg(I.edit),'Edit'),
         h('button',{class:'evmore',type:'button','aria-label':'More',onclick:()=>eventMore(ev)},svg(I.more)))),
-    h('p',{class:'hint',style:'margin:14px 0 6px',text:'Tap the table to edit event details.'}),
-    rows.length?h('div',{class:'tbl',style:'cursor:pointer',onclick:()=>editDetails(ev)},tbl):h('div',{class:'empty',style:'cursor:pointer',onclick:()=>editDetails(ev)},h('b',{text:'No results yet'}),h('span',{text:'Tap to edit event details'})));
+    h('p',{class:'hint',style:'margin:14px 0 6px',text:'Tap a team to open its page. More options are in the \u22ef menu.'}),
+    rows.length?h('div',{class:'tbl'},tbl):h('div',{class:'empty',style:'cursor:pointer',onclick:()=>editDetails(ev)},h('b',{text:'No results yet'}),h('span',{text:'Tap to edit event details'})));
 }
 async function downloadImage(ev){
   if(!standings(ev.data).length){toast('Add teams and results first','err');return}
@@ -1454,10 +1460,207 @@ function eventPoster(ev){
   return[themeBar(),box,h('div',{class:'two',style:'margin-top:12px'},h('button',{class:'btn ghost',type:'button',onclick:save},'Save'),h('button',{class:'btn primary',type:'button',onclick:share},'Share'))];
 }
 async function eventMore(ev){
-  const v=await modal({title:ev.data.tournament.name,body:h('p',{class:'hint',text:'More options'}),actions:[{label:'Close',value:null},{label:'Event details',value:()=>'e'},{label:'Share .pc',value:()=>'s'},{label:'Delete event',kind:'danger',value:()=>'d'}]});
-  if(v==='e')editDetails(ev);
-  if(v==='s')shareEvents([ev.key]);
-  if(v==='d'){await deleteEvents([ev.key]);if(!S.events.some(e=>e.key===ev.key))go('home')}
+  let pick=null;
+  const item=(k,label)=>h('button',{class:'btn ghost wide',type:'button',style:'justify-content:flex-start;margin-bottom:8px',onclick:()=>{pick=k;document.querySelector('#modalRoot .macts button').click()}},label);
+  const body=h('div',null,item('team','Add new team'),item('det','Change scrims and organiser'),item('sort','Sort preference'),item('rm','Remove points by match'),item('csv','Export CSV'),item('sh','Share .pc'),item('del','Delete event'));
+  const v=await modal({title:ev.data.tournament.name,body,actions:[{label:'Close',value:()=>pick}]});
+  if(v==='team')addTeamQuick(ev);
+  if(v==='det')editDetails(ev);
+  if(v==='sort')sortPref(ev);
+  if(v==='rm')removeByMatch(ev);
+  if(v==='csv')exportCsv(ev);
+  if(v==='sh')shareEvents([ev.key]);
+  if(v==='del'){await deleteEvents([ev.key]);if(!S.events.some(e=>e.key===ev.key))go('home')}
+}
+async function addTeamQuick(ev){
+  const d=ev.data,used=new Set(d.teamEntities.map(t=>t.slotNumber));let ns=1;while(used.has(ns)&&ns<48)ns++;
+  const nI=h('input',{type:'text',maxlength:'80',placeholder:'Team name'}),sI=h('input',{type:'number',min:'1',max:'48',inputmode:'numeric',value:String(ns),style:'margin:0'});
+  const v=await modal({title:'Add new team',body:[h('label',null,'Team name',nI),h('label',null,'Slot no',sI)],actions:[{label:'Cancel',value:null},{label:'Add',kind:'primary',value:()=>({n:cl(nI.value,80).trim(),s:ni(sI.value,0,999,0)})}]});
+  if(!v)return;
+  if(!v.n){toast('Enter a team name','err');return}
+  if(d.teamEntities.some(t=>norm(t.name)===norm(v.n))){toast('That team already exists','err');return}
+  if(v.s<1||v.s>48){toast('Slot must be 1 to 48','err');return}
+  if(used.has(v.s)){toast('Slot '+v.s+' is already used','err');return}
+  d.teamEntities.push({name:v.n,tournamentName:d.tournament.name,slotNumber:v.s,tag:'',id:Math.max(0,...d.teamEntities.map(t=>t.id))+1});
+  d.eventDetails.updatedAt=Date.now();await saveEvent(d,ev.key);toast('Team added','ok');render();
+}
+async function sortPref(ev){
+  const d=ev.data;let pick=null;
+  const opts=[['','Total points (default)'],['pp','Placement points'],['k','Kills'],['w','WWCD (wins)']];
+  const body=h('div',null,...opts.map(([k,l])=>h('button',{class:'btn '+((d.sortBy||'')===k?'primary':'ghost')+' wide',type:'button',style:'justify-content:flex-start;margin-bottom:8px',onclick:()=>{pick=k;document.querySelector('#modalRoot .macts button').click()}},((d.sortBy||'')===k?'\u2713 ':'')+l)));
+  const v=await modal({title:'Sort preference',body,actions:[{label:'Close',value:()=>pick}]});
+  if(v==null)return;
+  d.sortBy=v;await saveEvent(d,ev.key);toast('Sorting updated','ok');render();
+}
+async function removeByMatch(ev){
+  const d=ev.data,mx=Math.max(0,...d.matchData.map(m=>m.matchNumber));
+  if(!mx){toast('No match results yet','err');return}
+  const mI=h('input',{type:'number',min:'1',max:String(mx),inputmode:'numeric',value:String(mx),style:'margin:0'});
+  const v=await modal({title:'Remove points by match',body:[h('p',{class:'hint',text:'Removes every team\u2019s rank, kills and player kills of one match. Later matches move up by one.'}),h('label',null,'Match number (1 to '+mx+')',mI)],actions:[{label:'Cancel',value:null},{label:'Remove',kind:'danger',value:()=>ni(mI.value,0,999,0)}]});
+  if(!v)return;
+  if(v<1||v>mx){toast('Enter a match from 1 to '+mx,'err');return}
+  if(!await ask('Remove Match '+v+'?','Its results will be removed from the table.','Remove','danger'))return;
+  d.matchData=d.matchData.filter(m=>m.matchNumber!==v);d.matchData.forEach(m=>{if(m.matchNumber>v)m.matchNumber--});
+  d.players=d.players.filter(q=>q.matchNumber!==v);d.players.forEach(q=>{if(q.matchNumber>v)q.matchNumber--});
+  d.eventDetails.updatedAt=Date.now();await saveEvent(d,ev.key);toast('Match '+v+' removed','ok');render();
+}
+function exportCsv(ev){
+  const d=ev.data,rows=standings(d),kp=Number(d.tournament.killPoint)||0,mx=Math.max(0,...d.matchData.map(m=>m.matchNumber));
+  const q=v=>{v=String(v==null?'':v);return/[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+  const hdr=['#','Team','Slot','Matches','WWCD','Placement pts','Kills','Kill pts','Bonus/Penalty','Total'];
+  for(let i=1;i<=mx;i++)hdr.push('M'+i+' Rank','M'+i+' Kills');
+  const L=[hdr.map(q).join(',')];
+  rows.forEach((r,i)=>{const t=d.teamEntities.find(x=>norm(x.name)===norm(r.name))||{};
+    const a=[i+1,r.name,t.slotNumber||'',r.m,r.w,r.pp,r.k,r.k*kp,r.adj||0,r.tot];
+    for(let m=1;m<=mx;m++){const x=d.matchData.find(y=>y.matchNumber===m&&norm(y.teamName)===norm(r.name));a.push(x?x.position:'',x?x.kills:'')}
+    L.push(a.map(q).join(','))});
+  download(new Blob(['\ufeff'+L.join('\n')],{type:'text/csv;charset=utf-8'}),safeFile(d.tournament.name)+'_table.csv');toast('CSV saved','ok');
+}
+function plList(d,tn){
+  const m=new Map();
+  d.players.forEach(p=>{if(p.teamName!==tn)return;const k=norm(p.name);let o=m.get(k);if(!o){o={name:p.name,k:0};m.set(k,o)}if(p.matchNumber>0)o.k+=p.kills});
+  return[...m.values()];
+}
+function logoShot(f){return new Promise((res,rej)=>{const u=URL.createObjectURL(f),im=new Image();
+  im.onload=()=>{const sc=Math.min(1,256/Math.max(im.naturalWidth,im.naturalHeight)),cv=document.createElement('canvas');cv.width=Math.max(1,Math.round(im.naturalWidth*sc));cv.height=Math.max(1,Math.round(im.naturalHeight*sc));cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);URL.revokeObjectURL(u);res(cv.toDataURL('image/png'))};
+  im.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('bad image'))};im.src=u})}
+async function teamGfx(d,t,me,rank,kp){
+  const W=1080,H=1350,cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d');
+  const g=c.createLinearGradient(0,0,W,H);g.addColorStop(0,'#0b1020');g.addColorStop(1,'#1d2a6b');c.fillStyle=g;c.fillRect(0,0,W,H);
+  c.textAlign='center';c.fillStyle='#9fb0ff';c.font='600 34px system-ui,sans-serif';c.fillText((d.tournament.name||'').toUpperCase().slice(0,40),W/2,90);
+  const cx=W/2,cy=250,r=100;
+  c.save();c.beginPath();c.arc(cx,cy,r,0,7);c.closePath();c.fillStyle='#26307a';c.fill();c.clip();
+  if(t.logo){try{const im=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=t.logo});c.drawImage(im,cx-r,cy-r,r*2,r*2)}catch(e){}}
+  else{c.fillStyle='#fff';c.font='700 110px system-ui,sans-serif';c.textBaseline='middle';c.fillText((t.name[0]||'?').toUpperCase(),cx,cy+6);c.textBaseline='alphabetic'}
+  c.restore();
+  let fs=76;c.fillStyle='#fff';do{c.font='800 '+fs+'px system-ui,sans-serif';fs-=4}while(c.measureText(t.name).width>W-120&&fs>28);
+  c.fillText(t.name,W/2,440);
+  c.fillStyle='#ffd166';c.font='700 40px system-ui,sans-serif';c.fillText((rank?'RANK #'+rank+'  \u00b7  ':'')+'SLOT '+t.slotNumber,W/2,500);
+  [['PP',me.pp],['KP',me.k*kp],['TP',me.tot],['MP',me.m],['WIN',me.w],['KILLS',me.k]].forEach((x,i)=>{
+    const bx=60+(i%3)*330,by=540+Math.floor(i/3)*150;c.fillStyle='rgba(255,255,255,.09)';c.fillRect(bx,by,300,126);
+    c.fillStyle='#fff';c.font='800 56px system-ui,sans-serif';c.fillText(String(x[1]),bx+150,by+68);c.fillStyle='#9fb0ff';c.font='600 28px system-ui,sans-serif';c.fillText(x[0],bx+150,by+108)});
+  const pl=plList(d,t.name).slice(0,8);c.textAlign='left';let y=890;
+  c.fillStyle='#9fb0ff';c.font='700 30px system-ui,sans-serif';c.fillText('PLAYERS',60,y);y+=30;
+  pl.forEach(p=>{y+=62;c.fillStyle='#fff';c.font='600 38px system-ui,sans-serif';c.fillText(p.name.slice(0,22),60,y);c.textAlign='right';c.fillStyle='#ffd166';c.fillText('finishes '+p.k,W-60,y);c.textAlign='left'});
+  return cv;
+}
+function viewTeamPage(){
+  const ev=evByKey(S.openKey);
+  if(!ev){S.view='pt';return viewPT()}
+  const d=ev.data;
+  const t=d.teamEntities.find(x=>norm(x.name)===norm(S.teamOpen||''));
+  if(!t){S.view='event';return viewEvent()}
+  const fk=ev.key+'|'+t.name;if(S.tpFor!==fk){S.tpFor=fk;S.tpSt={}}
+  const st=S.tpSt;
+  const kp=Number(d.tournament.killPoint)||0,pts=new Map(d.pointSystemEntity.map(x=>[x.position,x.points]));
+  const sr=standings(d),me=sr.find(r=>norm(r.name)===norm(t.name))||{m:0,w:0,pp:0,k:0,tot:0,adj:0},rank=sr.findIndex(r=>norm(r.name)===norm(t.name))+1;
+  const mx=Math.max(0,...d.matchData.map(m=>m.matchNumber));
+  const nameI=h('input',{type:'text',maxlength:'80',value:st.n!=null?st.n:t.name}),slotI=h('input',{type:'number',min:'1',max:'48',inputmode:'numeric',value:String(st.s!=null?st.s:t.slotNumber)}),tagI=h('input',{type:'text',maxlength:'20',value:st.g!=null?st.g:(t.tag||''),placeholder:'Tag'});
+  nameI.oninput=()=>{st.n=nameI.value};slotI.oninput=()=>{st.s=slotI.value};tagI.oninput=()=>{st.g=tagI.value};
+  const stat=(v,l)=>h('div',null,h('b',{text:String(v)}),h('small',{text:l}));
+  const logoIn=h('input',{type:'file',accept:'image/*',style:'display:none'});
+  logoIn.onchange=async()=>{const f=logoIn.files[0];if(!f)return;try{const u=await logoShot(f);if(!okImg(u)){toast('Logo is too large','err');return}t.logo=u;await saveEvent(d,ev.key);toast('Logo updated','ok');render()}catch(e){toast('Could not read the image','err')}};
+  const cell=v=>h('input',{type:'number',min:'0',max:'99',inputmode:'numeric',placeholder:'0',value:v?String(v):'',style:'margin:0;padding:8px 4px;text-align:center;min-height:44px'});
+  const mIn={};
+  const mcards=Array.from({length:mx},(_,i)=>{const mn=i+1;
+    const m=d.matchData.find(x=>x.matchNumber===mn&&norm(x.teamName)===norm(t.name))||{},sv=(st.m||(st.m={}))[mn]||{};
+    const p=cell(sv.p!=null?sv.p:m.position),k=cell(sv.k!=null?sv.k:m.kills),o=h('div',{class:'hint',style:'text-align:center;margin-top:4px'});
+    const upd=()=>{const pp=ni(p.value,0,99,0),kk=ni(k.value,0,999,0);o.textContent=(pp>0||kk>0)?((pts.get(pp)||0)+kk*kp)+' pts':'';(st.m||(st.m={}))[mn]={p:p.value,k:k.value}};
+    p.oninput=k.oninput=upd;
+    {const pp=ni(p.value,0,99,0),kk=ni(k.value,0,999,0);o.textContent=(pp>0||kk>0)?((pts.get(pp)||0)+kk*kp)+' pts':''}
+    mIn[mn]={p,k};
+    return h('div',{style:'background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:10px'},h('b',{text:'Match '+mn}),
+      h('div',{style:'display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px'},h('label',{style:'font-size:12px;text-align:center'},'Rank',p),h('label',{style:'font-size:12px;text-align:center'},'Kills',k)),o)});
+  const save=async()=>{
+    const nn=cl(nameI.value,80).trim();if(!nn){toast('Team name is required','err');return}
+    if(d.teamEntities.some(x=>x!==t&&norm(x.name)===norm(nn))){toast('That name is already used','err');return}
+    const sn=ni(slotI.value,0,999,0);if(sn<1||sn>48){toast('Slot must be 1 to 48','err');return}
+    const oth=d.teamEntities.find(x=>x!==t&&x.slotNumber===sn);if(oth){toast('Slot '+sn+' is used by '+oth.name,'err');return}
+    const ch=[];
+    for(const k of Object.keys(mIn)){const mn=Number(k),pp=ni(mIn[k].p.value,0,99,0),kk=ni(mIn[k].k.value,0,999,0);
+      if(!pp&&kk>0){toast('Add a rank for Match '+mn,'err');return}
+      if(pp){const c=d.matchData.find(x=>x.matchNumber===mn&&x.position===pp&&norm(x.teamName)!==norm(t.name));if(c){toast('Rank '+pp+' in Match '+mn+' is used by '+c.teamName,'err');return}}
+      ch.push([mn,pp,kk])}
+    const old=t.name;
+    if(nn!==old){d.matchData.forEach(m=>{if(m.teamName===old)m.teamName=nn});d.players.forEach(q=>{if(q.teamName===old)q.teamName=nn});(d.adjust||[]).forEach(a=>{if(a.teamName===old)a.teamName=nn});t.name=nn}
+    t.slotNumber=sn;t.tag=cl(tagI.value,20);
+    ch.forEach(([mn,pp,kk])=>{
+      d.matchData=d.matchData.filter(x=>!(x.matchNumber===mn&&x.teamName===t.name));
+      if(pp>0){d.matchData.push({teamName:t.name,tournamentName:d.tournament.name,matchNumber:mn,position:pp,kills:kk,isCached:false});d.players.forEach(q=>{if(q.matchNumber===mn&&q.teamName===t.name)q.position=pp})}
+      else d.players=d.players.filter(q=>!(q.matchNumber===mn&&q.teamName===t.name))});
+    d.matchData.sort((a,b)=>a.matchNumber-b.matchNumber||(a.position||99)-(b.position||99));
+    d.eventDetails.updatedAt=Date.now();
+    S.teamOpen=t.name;S.tpFor=ev.key+'|'+t.name;S.tpSt={};
+    await saveEvent(d,ev.key);toast('Saved','ok');render();
+  };
+  const delTeam=async()=>{
+    if(!await ask('Delete '+t.name+'?','The team and all its results will be removed.','Delete','danger'))return;
+    const n=t.name;d.teamEntities=d.teamEntities.filter(x=>x!==t);d.players=d.players.filter(q=>q.teamName!==n);d.matchData=d.matchData.filter(m=>m.teamName!==n);d.adjust=(d.adjust||[]).filter(a=>a.teamName!==n);
+    await saveEvent(d,ev.key);toast('Team deleted','ok');go('event',ev.key);
+  };
+  const addAdj=async()=>{
+    const pI=h('input',{type:'number',min:'1',max:'9999',inputmode:'numeric',placeholder:'Points',style:'margin:0'}),nI=h('input',{type:'text',maxlength:'60',placeholder:'Reason (optional)'});
+    const v=await modal({title:'Bonus or penalty',body:[h('label',null,'Points',pI),h('label',null,'Reason',nI)],actions:[{label:'Cancel',value:null},{label:'Penalty',kind:'danger',value:()=>({s:-1,p:ni(pI.value,0,9999,0),n:cl(nI.value,60)})},{label:'Bonus',kind:'primary',value:()=>({s:1,p:ni(pI.value,0,9999,0),n:cl(nI.value,60)})}]});
+    if(!v)return;if(!v.p){toast('Enter the points','err');return}
+    (d.adjust||(d.adjust=[])).push({teamName:t.name,points:v.s*v.p,note:v.n});
+    await saveEvent(d,ev.key);toast(v.s>0?'Bonus added':'Penalty added','ok');render();
+  };
+  const adjs=(d.adjust||[]).filter(a=>norm(a.teamName)===norm(t.name));
+  const adjBox=adjs.length?h('div',{class:'pc',style:'margin-top:10px'},h('b',{text:'Bonus / penalty'}),...adjs.map(a=>h('div',{style:'display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line)'},
+    h('b',{style:'min-width:56px;color:'+(a.points<0?'#ff5470':'var(--ok)'),text:(a.points>0?'+':'')+a.points}),h('span',{class:'hint',style:'flex:1;min-width:0',text:a.note||''}),
+    h('button',{class:'btn ghost',type:'button',style:'min-height:34px;padding:4px 10px','aria-label':'Remove',onclick:async()=>{d.adjust=d.adjust.filter(x=>x!==a);await saveEvent(d,ev.key);render()}},'\u2715')))):null;
+  const quick1=async()=>{
+    if(!mx){toast('No match yet','err');return}
+    const mI=h('input',{type:'number',min:'1',max:String(mx),inputmode:'numeric',value:String(mx),style:'margin:0'});
+    const v=await modal({title:'Quick set Rank #1',body:h('label',null,'Match number (1 to '+mx+')',mI),actions:[{label:'Cancel',value:null},{label:'Set Rank #1',kind:'primary',value:()=>ni(mI.value,0,999,0)}]});
+    if(!v)return;if(v<1||v>mx){toast('Enter a match from 1 to '+mx,'err');return}
+    const c=d.matchData.find(x=>x.matchNumber===v&&x.position===1&&norm(x.teamName)!==norm(t.name));
+    if(c){toast('Rank 1 of Match '+v+' is already '+c.teamName,'err');return}
+    const m=d.matchData.find(x=>x.matchNumber===v&&norm(x.teamName)===norm(t.name));
+    if(m)m.position=1;else d.matchData.push({teamName:t.name,tournamentName:d.tournament.name,matchNumber:v,position:1,kills:0,isCached:false});
+    d.players.forEach(q=>{if(q.matchNumber===v&&q.teamName===t.name)q.position=1});
+    d.matchData.sort((a,b)=>a.matchNumber-b.matchNumber||(a.position||99)-(b.position||99));
+    await saveEvent(d,ev.key);if(st.m)delete st.m[v];toast('Rank #1 set in Match '+v,'ok');render();
+  };
+  const gfx=async()=>{
+    try{const cv=await teamGfx(d,t,me,rank,kp);const blob=await new Promise(r=>cv.toBlob(r,'image/png'));
+      cv.style.cssText='width:100%;border-radius:12px';
+      const v=await modal({title:t.name,body:cv,actions:[{label:'Close',value:false},{label:'Save image',kind:'primary',value:true}]});
+      if(v&&blob){download(blob,safeFile(t.name)+'_team.png');toast('Saved','ok')}}
+    catch(e){toast('Could not make the image','err')}
+  };
+  const pls=plList(d,t.name);
+  const plRow=p=>h('div',{style:'display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)'},
+    h('div',{style:'flex:1;min-width:0'},h('b',{style:'overflow-wrap:anywhere',text:p.name}),h('div',{class:'hint',text:'finishes '+p.k})),
+    h('button',{class:'btn ghost',type:'button',style:'min-height:36px;padding:4px 12px','aria-label':'Edit player',onclick:()=>editPlayer(p)},'\u22ee'));
+  async function editPlayer(p){
+    const nI=h('input',{type:'text',maxlength:'30',value:p.name});
+    const v=await modal({title:'Edit player',body:h('label',null,'Player name (IGN)',nI),actions:[{label:'Cancel',value:null},{label:'Remove',kind:'danger',value:()=>({r:1})},{label:'Save',kind:'primary',value:()=>({n:cl(nI.value,30).trim()})}]});
+    if(!v)return;
+    if(v.r){d.players=d.players.filter(q=>!(q.teamName===t.name&&norm(q.name)===norm(p.name)))}
+    else{if(!v.n){toast('Enter a name','err');return}d.players.forEach(q=>{if(q.teamName===t.name&&norm(q.name)===norm(p.name))q.name=v.n})}
+    await saveEvent(d,ev.key);render();
+  }
+  const addPlayer=async()=>{
+    const nI=h('input',{type:'text',maxlength:'30',placeholder:'Player name (IGN)'});
+    const v=await modal({title:'Add a player',body:h('label',null,'Player name (IGN)',nI),actions:[{label:'Cancel',value:null},{label:'Add',kind:'primary',value:()=>cl(nI.value,30).trim()}]});
+    if(!v)return;
+    if(pls.some(x=>norm(x.name)===norm(v))){toast('That player is already added','err');return}
+    d.players.push({name:v,teamName:t.name,scrimsName:d.tournament.name,matchNumber:0,kills:0,position:0,isTemporary:false,isCalculateTemporary:false});
+    await saveEvent(d,ev.key);render();
+  };
+  return h('div',{class:'page'},pageHead(t.name,()=>go('event',ev.key)),
+    h('div',{class:'two',style:'margin-bottom:12px'},h('button',{class:'btn primary',type:'button',onclick:save},'Save'),h('button',{class:'btn ghost',type:'button',onclick:delTeam},'Delete team')),
+    h('div',{style:'text-align:center;margin-bottom:12px'},avatar({n:t.name,logo:t.logo},84),h('div',null,h('button',{class:'btn ghost',type:'button',style:'margin-top:8px',onclick:()=>logoIn.click()},'Update logo')),logoIn),
+    h('label',null,'Team name',nameI),h('label',null,'Slot no',slotI),h('label',null,'Tag',tagI),
+    h('div',{class:'ptstats',style:'margin-top:12px;margin-bottom:8px'},stat(me.pp,'PP'),stat(me.k*kp,'KP'),stat(me.tot,'TP')),
+    h('div',{class:'ptstats'},stat(me.m,'MP'),stat(me.w,'WIN'),stat(t.slotNumber,'Slot')),
+    adjBox,
+    h('div',{class:'two',style:'margin:10px 0'},h('button',{class:'btn ghost',type:'button',onclick:addAdj},'Add bonus / penalty'),h('button',{class:'btn ghost',type:'button',onclick:quick1},'Quick set Rank #1')),
+    h('div',{class:'pc',style:'margin-top:6px'},h('b',{text:'Edit match'}),mx?h('div',{style:'display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px'},...mcards):h('p',{class:'hint',text:'No matches yet.'})),
+    h('div',{class:'pc',style:'margin-top:10px'},h('b',{text:'Edit players'}),...pls.map(plRow),pls.length?null:h('p',{class:'hint',text:'No players yet.'}),
+      h('button',{class:'btn ghost wide',type:'button',style:'margin-top:8px',onclick:addPlayer},'\uff0b Add a player')),
+    h('div',{class:'two',style:'margin:12px 0'},h('button',{class:'btn primary',type:'button',onclick:save},'Save'),h('button',{class:'btn ghost',type:'button',onclick:gfx},'Show team gfx')));
 }
 async function deleteEvents(keys){
   const ok=await ask('Delete events?',keys.length+' event(s) will be deleted permanently. You can Share them first to keep a .pc backup.','Delete','danger');
