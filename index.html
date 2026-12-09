@@ -2500,7 +2500,7 @@ const COLS=['#2f7bff','#ef4444','#f97316','#eab308','#22c55e','#14b8a6','#3b82f6
 const TT={payment:'Payment',instagram:'Instagram',discord:'Discord',youtube:'YouTube',group:'Group',ign:'In-game ID',custom:'Custom'};
 const TDEF={payment:'Pay entry fee',instagram:'Follow us on Instagram',discord:'Join our Discord',youtube:'Subscribe on YouTube',group:'Join the group',ign:'Enter your in-game ID',custom:'Custom task'};
 function loadRegDef(){try{const d=JSON.parse(localStorage.getItem('ts_regdef')||'null');return d&&typeof d==='object'?d:null}catch(e){return null}}
-function saveRegDef(r,cc,num){try{localStorage.setItem('ts_regdef',JSON.stringify({org:r.org,cc,num:dig(num,12),g:r.g,m:r.m,N:r.N,ss:r.ss,col:r.col,kd:r.kind,gs:r.gs,auto:!!r.auto,wd:!!r.wd,lg:!!r.lg,ig:!!r.ig,pi:!!r.pi,maps:r.maps||[],tk:(r.tk||[]).map(t=>({t:t.t,ti:t.ti,u:t.u,a:t.a,x:t.x})),cx:r.cx==='m'?'m':'s',pt:r.pt||'',msg:r.msg||'',olg:r.olg||''}))}catch(e){}}
+function saveRegDef(r,cc,num){try{localStorage.setItem('ts_regdef',JSON.stringify({sl0:r.sl0||1,sl1:r.sl1||r.N,org:r.org,cc,num:dig(num,12),g:r.g,m:r.m,N:r.N,ss:r.ss,col:r.col,kd:r.kind,gs:r.gs,auto:!!r.auto,wd:!!r.wd,lg:!!r.lg,ig:!!r.ig,pi:!!r.pi,maps:r.maps||[],tk:(r.tk||[]).map(t=>({t:t.t,ti:t.ti,u:t.u,a:t.a,x:t.x})),cx:r.cx==='m'?'m':'s',pt:r.pt||'',msg:r.msg||'',olg:r.olg||''}))}catch(e){}}
 function toJ(r){return{i:r.key,n:r.n,o:r.org||'',g:r.g,m:r.m,N:r.sl1?capOf(r):r.N,au:r.auto?1:0,dm:r.dm==='s'?'s':'m',sl0:r.sl0||1,sl1:r.sl1||r.N,t:r.at||'',w:r.wa,mp:r.maps||[],pz:r.pz||'',se:r.se||'',ds:r.ds||'',c:r.col||(thm()&&thm().accent)||COLS[0],s:r.ss||1,op:r.op||'',cx:r.cx||'s',tk:r.tk||[],kd:r.kind||'scrims',gs:r.gs||0,wd:r.wd?1:0,lg:r.lg?1:0,ig:r.ig?1:0,pi:r.pi?1:0,sc:r.sc||[]}}
 function cleanJ(j){
   if(!j||typeof j.i!=='string'||!cl(j.n,60).trim())return null;
@@ -2599,7 +2599,7 @@ function viewRegNew(r0){
     if(D.org)org.value=D.org;
     if(D.cc&&CC.includes(D.cc))cc.value=D.cc;if(D.num)num.value=D.num;
     if(D.g&&GAMES.includes(D.g))game.value=D.g;
-    if(D.N)slots.value=D.N;if(D.gs)gsI.value=D.gs;
+    if(D.N)slots.value=D.N;if(D.sl0)s0.value=D.sl0;if(D.sl1)s1.value=D.sl1;if(D.gs)gsI.value=D.gs;
     auto.c.checked=!!D.auto;wd.c.checked=D.wd!==false;lg.c.checked=!!D.lg;ig.c.checked=D.ig!==false;pi.c.checked=!!D.pi;
     if(Array.isArray(D.maps)){dr.c.checked=D.maps.length>0;mpb.style.display=dr.c.checked?'':'none';mps.forEach(x=>x.c.checked=D.maps.includes(x.m))}
     if(D.cx==='m')cs.s.value='m';
@@ -2792,7 +2792,7 @@ async function notifyTeam(r,t){
   const w=openSafe(u,'_blank');t.nt=Date.now();await saveReg(r);if(!w)location.href=u;else render();
 }
 async function approveAll(r){const p=r.T.filter(t=>!t.k);let n=0;for(const t of p){const k=nextFree(r);if(!k)break;t.k=k;n++}await saveReg(r);render();toast(n+' team'+(n===1?'':'s')+' approved'+(n<p.length?'. Slots are full.':''),n?'ok':'err')}
-async function dupReg(r){const c=JSON.parse(JSON.stringify(r));Object.assign(c,{key:uid(),n:cl(r.n+' (copy)',60),T:[],st:'Open',first:1,at:'',op:'',cx:r.cx==='m'?'m':'s',sc:(r.sc||[]).map(x=>Object.assign({},x,{at:''})),created:Date.now()});await saveReg(c);toast('Duplicated. Update the name and date.','ok');go('redit',c.key)}
+async function dupReg(r){const c=JSON.parse(JSON.stringify(r));Object.assign(c,{key:uid(),n:cl(r.n+' (copy)',60),T:[],st:'Open',at:'',op:'',cx:r.cx==='m'?'m':'s',sc:(r.sc||[]).map(x=>Object.assign({},x,{at:''})),created:Date.now()});await saveReg(c);toast('Duplicated. Update the name and date.','ok');go('redit',c.key)}
 function cleanReg(o){
   if(!o||typeof o.key!=='string'||typeof o.n!=='string'||!Array.isArray(o.T))return null;
   const j=cleanJ(toJ(o));if(!j)return null;
@@ -3170,7 +3170,7 @@ async function pullTeams(r,quiet){
       o.sid=w.tid;o.i=r.key;if(w.s==='a'&&w.k)o.k=w.k;if(w.cd&&!o.cd)o.cd=w.cd;codes.push('TSR1.'+enc(o));
     }
     if(x.upd&&r.cu!==x.upd&&Date.now()-(r._lw||0)>4000){try{const c=await api(b+'?'+new URLSearchParams({a:'admin',id:r.key,tok:r.tok})),pr=cfgToR(c);
-      if(pr){const bf=JSON.stringify(Object.keys(pr).map(k=>r[k]));Object.assign(r,pr);if(JSON.stringify(Object.keys(pr).map(k=>r[k]))!==bf)ch++}r.cu=x.upd}catch(e){}}
+      if(pr){if(!r.adm)delete pr.first;const bf=JSON.stringify(Object.keys(pr).map(k=>r[k]));Object.assign(r,pr);if(JSON.stringify(Object.keys(pr).map(k=>r[k]))!==bf)ch++}r.cu=x.upd}catch(e){}}
     if(codes.length){const n0=r.T.length;await ingest(r,codes,true);ch+=r.T.length-n0}
     else if(ch)await saveReg(r);
     if(ch){render();if(!quiet)toast(ch+' update'+(ch===1?'':'s'),'ok')}else if(!quiet)toast('Up to date','ok');
