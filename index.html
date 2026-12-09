@@ -5,6 +5,23 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0b0d14">
 <meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'unsafe-inline'; img-src 'self' data: blob: https:; media-src blob:; font-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://generativelanguage.googleapis.com https://is.gd https://v.gd; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="TS Tools">
+<meta property="og:title" content="Rosseneri BGIS Special: Register Now">
+<meta property="og:description" content="Entry 45 RS | 4 matches, casting, 16/18 teams lobby, certificate. Prizepool 220-120-65 + free slot. Tap to register.">
+<meta property="og:url" content="https://3d-star.github.io/TS-TOOLS-/">
+<meta property="og:image" content="https://3d-star.github.io/TS-TOOLS-/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="description" content="Team registration, auto slot list and live points table for esports scrims and tournaments.">
+<style id="fb">html{display:none!important}</style>
+<script>
+(function(){try{if(window.top===window.self){document.getElementById('fb').remove()}else{window.top.location=window.self.location}}catch(e){}})();
+</script>
+
 <title>TS Tools</title>
 <style>
 :root{color-scheme:dark;--bg:#0b0d14;--card:#151826;--card2:#1b1f31;--line:#242840;--tx:#f4f6ff;--mut:#98a0bd;--ac:#2f7bff;--ac2:#18d4e8;--ok:#3ddc97;--warn:#f5a524;--bad:#ff5d6c}
@@ -190,6 +207,17 @@ input[type=text],input[type=number],select,textarea,input[type=datetime-local]{f
 .two{align-items:stretch}.two>.btn{width:100%}
 .macts .btn{flex:1 1 auto;min-width:96px}
 @media (prefers-reduced-motion:reduce){.btn{transition:none}.btn.busy::after{animation-duration:1.8s}}
+
+.scanov{position:fixed;inset:0;z-index:90;background:rgba(5,8,16,.78);display:flex;align-items:center;justify-content:center}
+.scancard{background:var(--card2);border:1px solid var(--line);border-radius:18px;padding:26px 30px;min-width:250px;max-width:86vw;display:grid;gap:12px;justify-items:center}
+.scanspin{width:40px;height:40px;border-radius:50%;border:4px solid var(--line);border-top-color:var(--ac);animation:btnspin .8s linear infinite}
+
+.bico{width:18px;height:18px;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.btn.sm .bico{width:16px;height:16px}
+.lk2h{display:flex;gap:12px;align-items:center}.lk2h>div{min-width:0}.lk2l{width:56px;height:56px;border-radius:14px;object-fit:cover;flex:none;border:1px solid rgba(255,255,255,.25)}
+.lk2 .lk2d{margin-top:0;font-size:13px}
+.lk2.kt{background:linear-gradient(180deg,#171b2e,#0e1120);border:1.5px solid var(--c);border-left-width:7px}.lk2.kt .lk2r{border-top:2px dashed rgba(255,255,255,.25);padding-top:12px}.lk2.kt .lk2b{background:var(--c);color:#fff}
+.lk2.kl{background:#f4f6ff;color:#0b1020;border-color:#d6dcf5}.lk2.kl h4{text-shadow:none}.lk2.kl p{color:#4a5275}.lk2.kl .lk2g{background:var(--c);color:#fff}.lk2.kl .lk2r div{background:#fff;border:1px solid #e1e6f7}.lk2.kl .lk2r small{color:#5a6285}.lk2.kl .lk2r b{color:#0b1020}.lk2.kl .lk2b{background:var(--c);color:#fff}.lk2.kl .lk2s{color:#0a7a4b}.lk2.kl .lk2l{border-color:#d6dcf5}
 </style>
 </head>
 <body>
@@ -204,13 +232,95 @@ input[type=text],input[type=number],select,textarea,input[type=datetime-local]{f
 /* ============ CONFIG ============ */
 // Put your contact link here (WhatsApp / Instagram / email). Leave empty to hide the button.
 // Example: contactLabel:'Message us on WhatsApp', contactUrl:'https://wa.me/91XXXXXXXXXX'
-const CONFIG={contactLabel:'',contactUrl:''};
+const CONFIG={contactLabel:'',contactUrl:'',
+// Paste your Apps Script ID here (the long text between /s/ and /exec in your Sheet URL). Registration links become much shorter.
+sid:''};
 
 const MAXPOS=60;
 const PRESETS={bgmi:{label:'BGMI / PUBG Mobile',pts:[10,6,5,4,3,2,1,1]},ff:{label:'Free Fire',pts:[12,9,8,7,6,5,4,3,2,1]}};
 
 /* ============ small helpers ============ */
 const $=(s,r=document)=>r.querySelector(s);
+const openSafe=(u,t)=>{if(!/^(https?:|mailto:)/i.test(String(u)))return null;const w=window.open(u,t||'_blank');try{if(w)w.opener=null}catch(e){}return w};
+
+/* ---- button icons + short names ---- */
+const BI={
+  save:'<path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/>',
+  table:'<rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 10h16M10 5v14"/>',
+  edit:'<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/>',
+  spark:'<path d="M12 3l1.8 4.7 4.7 1.8-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M18 16l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>',
+  cog:'<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>',
+  zap:'<path d="M13 3L5 14h6l-1 7 8-11h-6z"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  minus:'<path d="M5 12h14"/>',
+  plusminus:'<path d="M7 4v8M3 8h8M13 16h8M5 20L19 4"/>',
+  trash:'<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
+  check:'<path d="M5 12l5 5L20 7"/>',
+  eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  image:'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 8"/>',
+  imageplus:'<rect x="3" y="4" width="14" height="14" rx="2"/><path d="M3 15l4-4 4 4M19 3v6M16 6h6"/>',
+  upload:'<path d="M12 16V4M7 9l5-5 5 5M5 20h14"/>',
+  download:'<path d="M12 4v12M7 11l5 5 5-5M5 20h14"/>',
+  share:'<circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.2 10.9l7.6-3.8M8.2 13.1l7.6 3.8"/>',
+  sheet:'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 9h16M4 15h16M10 3v18"/>',
+  help:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01"/>',
+  trophy:'<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H4v1a4 4 0 0 0 4 4M16 6h4v1a4 4 0 0 1-4 4M12 13v4M8 20h8"/>',
+  userplus:'<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6M19 8v6M16 11h6"/>',
+  scissors:'<circle cx="6" cy="7" r="2.5"/><circle cx="6" cy="17" r="2.5"/><path d="M8 8.5L20 18M8 15.5L20 6"/>',
+  ext:'<path d="M14 4h6v6M20 4l-9 9M18 14v5H5V6h5"/>',
+  qr:'<rect x="4" y="4" width="6" height="6"/><rect x="14" y="4" width="6" height="6"/><rect x="4" y="14" width="6" height="6"/><path d="M14 14h3v3M20 14v6M14 20h3"/>',
+  x:'<path d="M6 6l12 12M18 6L6 18"/>',
+  arrow:'<path d="M5 12h14M13 6l6 6-6 6"/>',
+  back:'<path d="M19 12H5M11 6l-6 6 6 6"/>',
+  shield:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>',
+  bell:'<path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0"/>',
+  copy:'<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/>',
+  link:'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+  pause:'<path d="M8 5v14M16 5v14"/>',
+  play:'<path d="M7 4l13 8-13 8z"/>',
+  sync:'<path d="M20 11a8 8 0 0 0-14-4L4 9M4 4v5h5M4 13a8 8 0 0 0 14 4l2-2M20 20v-5h-5"/>',
+  crop:'<path d="M6 3v15h15M3 6h15v15"/>',
+  merge:'<path d="M6 4v5a6 6 0 0 0 6 6 6 6 0 0 1 6 6M18 4v5a6 6 0 0 1-3 5.2"/>'
+};
+const BMAP=[
+  [/^save all/i,'download','Save all'],[/^save both/i,'download','Save both'],[/^save (match|points|design|image|&)|^save$/i,'save','Save'],
+  [/^view (point )?table|^table$/i,'table','Table'],[/^enter results/i,'edit','Results'],
+  [/^auto-fill with ai/i,'spark','AI fill'],[/^ai settings/i,'cog','AI'],[/^quick rank/i,'zap','Rank'],
+  [/^add teams?$/i,'plus','Team'],[/^more teams/i,'plus','More'],[/^add a player|^add player/i,'userplus','Player'],
+  [/^delete (match|team)|^delete$/i,'trash','Delete'],[/^complete/i,'zap','Complete'],
+  [/^tap to check/i,'eye','Check'],[/^checked/i,'check','Checked'],
+  [/^this is lobby/i,'image','Lobby'],[/^this is result/i,'image','Result'],[/^add lobby/i,'imageplus','Lobby'],
+  [/^upload screenshots/i,'upload','Upload'],[/^upload theme/i,'upload','Theme'],[/^restore backup/i,'upload','Restore'],
+  [/^download \.pc|^export \.pc/i,'download','.pc'],[/^share \.pc/i,'share','Share .pc'],[/^import \.pc/i,'download','Import .pc'],
+  [/^export excel/i,'sheet','Excel'],[/^export csv/i,'sheet','CSV'],[/^download backup/i,'download','Backup'],[/^download sample csv/i,'download','Sample'],
+  [/^remove this theme/i,'trash','Remove'],[/^help$/i,'help','Help'],[/^how to connect/i,'help','Guide'],
+  [/^add bonus/i,'plusminus','Bonus'],[/^bonus$/i,'plus','Bonus'],[/^penalty$/i,'minus','Penalty'],
+  [/^quick set rank|^set rank/i,'trophy','Rank #1'],[/^show team gfx/i,'image','Gfx'],[/^update logo|^event logo/i,'image','Logo'],
+  [/^make short link/i,'scissors','Short'],[/^test link/i,'ext','Test'],[/^qr code/i,'qr','QR'],
+  [/^share( link| code)?$/i,'share','Share'],
+  [/^close$/i,'x','Close'],[/^cancel$/i,'x','Cancel'],[/^done$|^ok$/i,'check','Done'],[/^next/i,'arrow','Next'],[/^finish/i,'check','Finish'],
+  [/^continue$/i,'arrow','Next'],[/^skip$|^later$/i,'arrow','Skip'],[/^stay$/i,'back','Stay'],[/^discard/i,'trash','Discard'],
+  [/^edit$/i,'edit','Edit'],[/^admin$/i,'shield','Admin'],[/^notify( message)?$/i,'bell','Notify'],[/^duplicate$/i,'copy','Copy'],
+  [/^copy group link/i,'link','Group link'],[/^copy my team code/i,'copy','My code'],[/^copy (prompt|script code)/i,'copy','Copy'],
+  [/^pause$/i,'pause','Pause'],[/^resume$/i,'play','Resume'],[/^approve$/i,'check','Approve'],
+  [/^(create|new) point table|^create$/i,'plus','New'],[/^import( team code)?$/i,'download','Import'],
+  [/^open google ai studio/i,'ext','AI Studio'],[/^open google sheets/i,'ext','Sheets'],[/^open( payment link)?$/i,'ext','Open'],
+  [/^sync (now|teams)/i,'sync','Sync'],[/^posters$/i,'image','Posters'],[/^preview player form/i,'eye','Preview'],
+  [/^link a registration|^link$/i,'link','Link'],[/^crop & (next|finish)/i,'crop','Next'],[/^use full image/i,'image','Full'],
+  [/^remove$/i,'trash','Remove'],[/^replace$|^update$|^reset$/i,'sync','Update'],[/^merge$/i,'merge','Merge'],[/^keep both/i,'copy','Both'],
+  [/^assign$/i,'check','Assign'],[/^always$/i,'check','Always'],[/^this match only/i,'check','This match'],[/^add$/i,'plus','Add'],
+  [/^disconnect$/i,'x','Unlink'],
+  [/^match$/i,'plus','Match'],[/^add new$/i,'plus','New'],[/^add new team$/i,'plus','Team'],[/^(change|connect) ai key/i,'cog','AI key'],
+  [/^change scrims/i,'edit','Details'],[/^check out point system/i,'trophy','Points'],[/^connect google sheet/i,'link','Sheet'],
+  [/^delete event/i,'trash','Delete'],[/^leave$/i,'x','Leave'],[/^remove points by match/i,'trash','Match'],[/^sort preference/i,'table','Sort'],
+  [/^test connection/i,'zap','Test'],[/^create table/i,'plus','New'],[/^start making/i,'zap','Start'],[/^move/i,'merge','Move'],[/^add teams/i,'plus','Team']
+];
+function decorBtn(el){
+  if(!el.classList||!el.classList.contains('btn')||el.children.length)return;
+  const raw=(el.textContent||'').trim();if(!raw)return;
+  const t=raw.replace(/^[^A-Za-z.#]+/,'').trim();
+  for(const [re,ic,sh] of BMAP){if(re.test(t)){el.textContent='';el.append(svg(BI[ic],'bico'),document.createTextNode(sh));el.setAttribute('title',raw);return}}
+}
 function busyWrap(el,f){return function(e){
   if(el._busy)return;
   const r=f.call(this,e);
@@ -230,6 +340,7 @@ function h(tag,props,...kids){
     else el.setAttribute(k,v===true?'':v);
   }
   for(const c of kids.flat(Infinity)){if(c==null||c===false)continue;el.append(c.nodeType?c:document.createTextNode(String(c)))}
+  if(tag==='button')decorBtn(el);
   return el;
 }
 function svg(inner,cls){const t=document.createElement('template');t.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"'+(cls?' class="'+cls+'"':'')+'>'+inner+'</svg>';return t.content.firstChild}
@@ -270,12 +381,13 @@ function download(blob,name){
 function safeFile(s){return String(s).trim().replace(/[^\w\-]+/g,'_').replace(/^_+|_+$/g,'').slice(0,40)||'event'}
 
 /* ============ modal ============ */
-function modal({title,body,actions,center,noFocus}){
+function modal({title,body,actions,center,noFocus,onBack}){
   return new Promise(res=>{
     const root=$('#modalRoot');
     const prev=document.activeElement;
     clearTimeout(toastT);$('#toast').className='';
-    const close=v=>{root.replaceChildren();document.body.classList.remove('lock');if(prev&&prev.focus)try{prev.focus()}catch(e){}res(v)};
+    const myBack=()=>{if(onBack&&onBack()===false)return;close(null)};
+    const close=v=>{if(S.modalBack===myBack)S.modalBack=null;root.replaceChildren();document.body.classList.remove('lock');if(prev&&prev.focus)try{prev.focus()}catch(e){}res(v)};
     const acts=h('div',{class:'macts'},actions.map(a=>h('button',{class:'btn '+(a.kind||'ghost'),type:'button',onclick:()=>{
       if(a.validate&&!a.validate())return;
       close(typeof a.value==='function'?a.value():a.value);
@@ -284,7 +396,7 @@ function modal({title,body,actions,center,noFocus}){
     if(center)box.style.borderRadius='22px';
     const back=h('div',{class:'backdrop',style:center?'align-items:center;padding:16px':null,onclick:e=>{if(e.target===back)close(null)}},box);
     box.addEventListener('keydown',e=>{if(e.key==='Escape')close(null)});
-    root.replaceChildren(back);
+    root.replaceChildren(back);S.modalBack=myBack;
     document.body.classList.add('lock');
     if(noFocus){box.tabIndex=-1;try{box.focus({preventScroll:true})}catch(e){}}else{const f=box.querySelector('input,select,button');if(f)f.focus()}
   });
@@ -470,12 +582,16 @@ async function resolveConflict(data){
 
 /* ============ navigation + render ============ */
 function go(view,key){
-  S.view=view;if(key!==undefined)S.openKey=key;
+  const wasT=S.view==='tres';S.view=view;if(view==='tres'&&!wasT)S.ptDirty=false;if(key!==undefined)S.openKey=key;
   S.selMode=false;S.sel.clear();
   try{history.pushState({view,key:S.openKey},'')}catch(e){}
   window.scrollTo(0,0);render(true);
 }
 window.addEventListener('popstate',e=>{
+  if(S.ignorePop){S.ignorePop=false;return}
+  const bounce=()=>{S.ignorePop=true;setTimeout(()=>{S.ignorePop=false},700);try{history.forward()}catch(x){S.ignorePop=false}};
+  if(S.modalBack&&$('#modalRoot').children.length){bounce();S.modalBack();return}
+  if(S.view==='tres'&&S.ptDirty&&S.leaveFn){bounce();S.leaveFn(()=>{S.ptDirty=false;history.back()});return}
   const st=e.state;S.view=st&&st.view?st.view:'home';S.openKey=st?st.key:null;
   S.selMode=false;S.sel.clear();render(true);
 });
@@ -828,7 +944,7 @@ async function ptHelp(){
     ['Save','Tap Save Match. Points are calculated from your points system.']];
   await modal({title:'How to use AI scan',body:[h('p',{class:'hint',text:'Free. Takes about 2 minutes to set up.'}),
     ...steps.map((x,i)=>h('div',{class:'tm',style:'align-items:flex-start;margin:0'},h('span',{class:'badge',style:'flex:0 0 34px;height:34px;font-size:15px',text:String(i+1)}),h('div',null,h('b',{text:x[0]}),h('small',{text:x[1]})))),
-    h('button',{class:'btn ghost wide',type:'button',onclick:()=>window.open('https://aistudio.google.com/apikey','_blank','noopener')},'Open Google AI Studio')],
+    h('button',{class:'btn ghost wide',type:'button',onclick:()=>openSafe('https://aistudio.google.com/apikey','_blank','noopener')},'Open Google AI Studio')],
     actions:[{label:'Close',kind:'primary',value:true}]});
 }
 function viewTableScan(){
@@ -838,36 +954,21 @@ function viewTableScan(){
   if(!S.ptsetup)S.ptsetup={mn:Math.max(0,...d.matchData.map(m=>m.matchNumber))+1,label:'',dir:'inc'};
   const s=S.ptsetup;
   const inp=h('input',{type:'file',accept:'image/*',multiple:true,style:'display:none'});
-  const shrink=f=>new Promise((res,rej)=>{const u=URL.createObjectURL(f),im=new Image();
-    im.onload=()=>{const sc=Math.min(1,1600/Math.max(im.naturalWidth,im.naturalHeight)),cv=document.createElement('canvas');cv.width=Math.max(1,Math.round(im.naturalWidth*sc));cv.height=Math.max(1,Math.round(im.naturalHeight*sc));cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);URL.revokeObjectURL(u);res(cv.toDataURL('image/jpeg',.85))};
-    im.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('bad image'))};im.src=u});
-  inp.onchange=async()=>{const fs=[...inp.files].slice(0,15);if(!fs.length)return;
-    if(inp.files.length>15)toast('Only the first 15 screenshots are used');else toast('Preparing screenshots\u2026');
-    try{const list=[];for(const f of fs)list.push(await shrink(f));
-      S.ptShots=[];S.ptCrops=list;S.ptMixed=false;S.ptCi=0;finishCrop()}
-    catch(e){toast('Could not read the screenshots','err')}};
-  const inpA=h('input',{type:'file',accept:'image/*',multiple:true,style:'display:none'});
-  inpA.onchange=async()=>{const fs=[...inpA.files].slice(0,30);if(!fs.length)return;toast('Preparing screenshots\u2026');
-    try{const list=[];for(const f of fs)list.push(await shrink(f));
-      S.ptShots=[];S.ptCrops=list;S.ptLobby=[];S.ptMixed=true;S.ptCi=0;finishCrop()}
-    catch(e){toast('Could not read the screenshots','err')}};
-  const inpL=h('input',{type:'file',accept:'image/*',multiple:true,style:'display:none'});
-  const lobTxt=()=>{const lk=lockGet(S.openKey);return(S.ptLobby&&S.ptLobby.length)?'1. Lobby screenshots: '+S.ptLobby.length+' added':(lk.on&&lk.list.length?'1. Lobby locked ('+lk.list.length+' saved). Tap to replace':'1. Upload lobby screenshots (optional)')};
-  const lobBtn=h('button',{class:'btn ghost wide',type:'button',style:'margin-bottom:8px',onclick:()=>inpL.click()},lobTxt());
-  inpL.onchange=async()=>{const fs=[...inpL.files].slice(0,15);if(!fs.length)return;
-    try{const l=[];for(const f of fs)l.push(await shrink(f));S.ptLobby=l;lobBtn.textContent=lobTxt()}
-    catch(e){toast('Could not read lobby screenshots','err')}};
-  const card=(n,t,x)=>h('div',{class:'pc'},h('div',{style:'display:flex;gap:10px;align-items:center'},h('span',{class:'ptsn',text:String(n)}),h('b',{text:t})),h('div',{class:'hint',text:x}));
-  const notes=['Screenshots must be clear and unedited.','Avoid overlays like chat bubbles, volume bar or status bar.','Upload full screenshots. AI reads them automatically.','Keep the game language English.'];
+  inp.onchange=async()=>{const fs=[...inp.files].slice(0,30);if(!fs.length)return;
+    if(inp.files.length>30)toast('Only the first 30 screenshots are used');
+    const sc=scanUI('Preparing screenshots\u2026');
+    try{const list=[];for(let i=0;i<fs.length;i++){sc.set('Preparing screenshots '+(i+1)+' / '+fs.length);list.push(await readShot(fs[i]))}
+      S.ptShots=[];S.ptCrops=list;S.ptLobby=[];S.ptMixed=true;S.ptCi=0;sc.hide();finishCrop()}
+    catch(e){sc.hide();toast('Could not read the screenshots','err')}};
+  const lk=lockGet(S.openKey);
+  const notes=['Screenshots must be clear and unedited.','Avoid overlays like chat bubbles, volume bar or status bar.','Choose the lobby and result screenshots together. AI finds which is which.','Keep the game language English.'];
   const helpFab=h('button',{type:'button','aria-label':'Help',onclick:ptHelp,style:'position:fixed;right:16px;bottom:150px;width:48px;height:48px;border-radius:50%;border:0;background:var(--ac);color:#fff;font-size:22px;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,.45);z-index:20'},'?');
   return h('div',{class:'page',style:PTPAGE},ptHead('Match '+s.mn+(s.label?' \u00b7 '+s.label:''),3,()=>go('event',ev.key)),
-    card(1,'Lobby screenshots','Take it when all players are alive. Optional.'),
-    card(2,'Result screenshots','Take it without overlays and check that the kill count is clear.'),
-    lobBtn,inpL,h('button',{class:'btn primary wide',type:'button',onclick:()=>inp.click()},'2. Upload result screenshots (AI starts)'),inp,h('button',{class:'btn ghost wide',type:'button',style:'margin-top:8px',onclick:()=>inpA.click()},'Or upload lobby + result together'),inpA,
-    h('div',{class:'pc',style:'margin-top:12px'},h('b',{text:'Important notes'}),...notes.map(t=>h('div',{class:'hint',text:'\u2022 '+t}))),
-    h('div',{class:'row'},
-      h('button',{class:'btn ghost',type:'button',style:'flex:1',onclick:startMaking},'Change setup'),
-      h('button',{class:'btn ghost',type:'button',style:'flex:1',onclick:()=>{S.ptRef=null;S.ptAuto=s.dir;S.tm=s.mn;go('tres')}},'Skip, enter manually')),helpFab);
+    h('div',{class:'pc'},h('b',{text:'Upload screenshots'}),h('div',{class:'hint',style:'margin-top:6px',text:'Choose the lobby and result screenshots together. AI reads every team and crops the lobby and result cards for you.'}),
+      lk.on&&lk.list.length?h('div',{class:'hint',style:'margin-top:6px',text:'Lobby is locked ('+lk.list.length+' saved). You can choose only the result screenshots.'}):null),
+    h('button',{class:'btn primary wide cta',type:'button',style:'margin:12px 0',onclick:()=>inp.click()},'Upload screenshots'),inp,
+    h('div',{class:'pc',style:'margin-top:4px'},h('b',{text:'Important notes'}),...notes.map(t=>h('div',{class:'hint',text:'\u2022 '+t}))),
+    h('button',{type:'button',style:'background:none;border:0;color:var(--mut);text-decoration:underline;padding:12px;margin:8px auto 0;display:block;font-size:13px',onclick:()=>{S.ptRef=null;S.ptAuto=s.dir;S.tm=s.mn;go('tres')}},'Enter manually without screenshots'),helpFab);
 }
 function finishCrop(){
   const s=S.ptsetup||{mn:1,dir:'inc'};
@@ -922,21 +1023,28 @@ async function gemSettings(){
   if(v.k)toast('AI connected','ok');
   return !!v.k;
 }
+function scanUI(msg){
+  const t=h('div',{style:'font-weight:700;font-size:16px;text-align:center'},msg),el=h('div',{class:'hint',style:'text-align:center;margin:0'},'');
+  const box=h('div',{class:'scanov',role:'status','aria-live':'polite'},h('div',{class:'scancard'},h('div',{class:'scanspin'}),t,el));
+  document.body.append(box);const t0=Date.now();
+  const tm=setInterval(()=>{el.textContent=Math.round((Date.now()-t0)/1000)+'s'},1000);
+  return{set(m){t.textContent=m},hide(){clearInterval(tm);box.remove()}};
+}
 async function gemRead(teams,lobby,res,mixed){
   const list=teams.map(t=>(t.slotNumber?t.slotNumber+'. ':'')+t.name).join('\n');
   const prompt='You read BGMI / Free Fire custom room screenshots.\n'
    +'Registered teams (slot. name):\n'+list+'\n\n'
    +'LOBBY images (optional): each card shows a slot number and the in-game player names of that team.\n'
    +'RESULT images: team ranking cards with player names, finishes/kills and the rank.\n'
-   +(mixed?'NOTE: the images below are a mix of LOBBY and RESULT screens in random order. Decide each one yourself. They are named IMAGE n.\n':'')+'Task: for every registered team find rank (final placement, 1 = winner) and kills (total team kills) and the players (in-game name exactly as written on the result card with that player\'s kills, the number before "finishes").\n'
+   +(mixed?'NOTE: the IMAGE n pictures below are a mix of LOBBY and RESULT screens in random order. Decide each one yourself and also return "images":[{"n":1,"type":"lobby"}] (type is "lobby" or "result") for every IMAGE.\n':'')+'Task: for every registered team find rank (final placement, 1 = winner) and kills (total team kills) and the players (in-game name exactly as written on the result card with that player\'s kills, the number before "finishes").\n'
    +'How to match: link the player names on the result card to the same player names in the lobby to get the slot number, then use the registered list. Without lobby, match using team name or the common tag in player names.\n'
    +'Rules:\n'
    +'- Use only RESULT images for rank and kills.\n'
    +'- If a team is not visible or you are not sure, use null. Never guess.\n'
    +'- Each rank belongs to only one team.\n'
    +'- img = number of the image where that team appears (1-based). box_2d = [ymin,xmin,ymax,xmax] bounding box of that team\'s whole result card, normalized 0-1000.\n'
-   +'- lobby_img = number of the LOBBY image (1-based) that shows that team\'s lobby card (slot number with the player names), lobby_box = [ymin,xmin,ymax,xmax] of that single team card, normalized 0-1000. Use null for both if there is no lobby image or you are not sure.\n'
-   +'- Return ONLY JSON: {"teams":[{"slot":5,"name":"Team A","rank":1,"kills":5,"players":[{"name":"IGN1","kills":3},{"name":"IGN2","kills":2}],"img":1,"box_2d":[0,0,1000,1000],"lobby_img":1,"lobby_box":[0,0,300,300]}]}';
+   +'- lobby_img = number of the lobby image (1-based) that shows that team\'s lobby card (slot number with the player names), lobby_from = "LOBBY" if that number counts the LOBBY images or "IMAGE" if it counts the IMAGE n pictures, lobby_box = [ymin,xmin,ymax,xmax] of that single team card, normalized 0-1000. Use null for both if there is no lobby image or you are not sure.\n'
+   +'- Return ONLY JSON: {"teams":[{"slot":5,"name":"Team A","rank":1,"kills":5,"players":[{"name":"IGN1","kills":3},{"name":"IGN2","kills":2}],"img":1,"box_2d":[0,0,1000,1000],"lobby_img":1,"lobby_from":"LOBBY","lobby_box":[0,0,300,300]}]}';
   const ip=u=>{const i=u.indexOf(',');return{inline_data:{mime_type:u.slice(5,i).split(';')[0]||'image/jpeg',data:u.slice(i+1)}}};
   const parts=[{text:prompt}];
   lobby.forEach((u,i)=>{parts.push({text:'LOBBY image '+(i+1)+':'});parts.push(ip(u))});
@@ -955,7 +1063,7 @@ async function gemRead(teams,lobby,res,mixed){
   const j=await r.json();
   const txt=(((j.candidates||[])[0]||{}).content||{parts:[]}).parts.map(x=>x.text||'').join('');
   const out=JSON.parse(txt.replace(/^\s*```(?:json)?\s*|\s*```\s*$/g,'').trim());
-  return Array.isArray(out.teams)?out.teams:[];
+  return{teams:Array.isArray(out.teams)?out.teams:[],kinds:Array.isArray(out.images)?out.images:[]};
 }
 async function gemStrip(u,box){
   const im=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=u});
@@ -1029,7 +1137,7 @@ function viewTableRes(){
   const rows=teams.map(t=>{
     const m=ex.get(norm(t.name))||{},p=cell(m.position,'0'),k=cell(m.kills,'0'),o=h('b',{style:'text-align:center'});
     const upd=()=>{const pp=ni(p.value,0,99,0),kk=ni(k.value,0,999,0);o.textContent=(pp>0||kk>0)?String((pts.get(pp)||0)+kk*kp):'–'};
-    p.oninput=k.oninput=upd;upd();
+    p.oninput=k.oninput=()=>{upd();S.ptDirty=true};upd();
     const R0={t,p,k,pl:d.players.filter(q=>q.matchNumber===cur&&q.teamName===t.name).map(q=>({n:q.name,k:q.kills})),slot:((ovGet(ev.key)[cur]||{})[t.name])||t.slotNumber,lobUrl:'',resUrl:'',checked:false};
     const ps=h('div',{class:'hint',style:'flex:1;min-width:0;margin:0;overflow-wrap:anywhere;align-self:center'});
     R0.plTxt=()=>{ps.textContent=R0.pl.length?R0.pl.map(x=>x.n+' '+x.k).join(' \u00b7 '):''};R0.plTxt();
@@ -1061,9 +1169,9 @@ function viewTableRes(){
       if(d.teamEntities.some(q=>q!==r.t&&q.slotNumber===v.n)){toast('Slot '+v.n+' belongs to another team','err');return}
       r.t.slotNumber=v.n;r.slot=v.n;if(ov[cur])delete ov[cur][r.t.name];await ovSave(ev.key);await saveEvent(d,ev.key);
     }else{(ov[cur]||(ov[cur]={}))[r.t.name]=v.n;r.slot=v.n;await ovSave(ev.key)}
-    r.nameTxt();r.sb.textContent='Slot '+r.slot;reorder();toast('Slot updated','ok');
+    r.nameTxt();r.sb.textContent='Slot '+r.slot;reorder();S.ptDirty=true;toast('Slot updated','ok');
   }
-  function setChk(r){r.chk.textContent=r.checked?'\u2713 Checked':'Tap to check';r.chk.style.background=r.checked?'var(--ok)':'';r.chk.style.color=r.checked?'#04150e':''}
+  function setChk(r){r.chk.textContent=r.checked?'\u2713 Checked':'Tap to check';decorBtn(r.chk);r.chk.style.background=r.checked?'var(--ok)':'';r.chk.style.color=r.checked?'#04150e':''}
   function setCrops(r,lu,ru){
     r.lobUrl=lu||'';r.resUrl=ru||'';r.checked=false;setChk(r);
     const im=(u,lab)=>h('div',{style:'flex:1;min-width:0'},h('div',{class:'hint',style:'margin:0 0 2px;font-size:11px',text:lab}),h('img',{src:u,alt:'',style:'width:100%;max-height:70px;object-fit:contain;border-radius:8px;border:1px solid var(--line);background:#000',onclick:()=>openCheck(r)}));
@@ -1074,25 +1182,32 @@ function viewTableRes(){
   async function checkOne(r,last){
     const list=r.pl.length?r.pl.map(x=>({...x})):d.players.filter(q=>q.matchNumber===0&&q.teamName===r.t.name).map(q=>({n:q.name,k:0}));
     const big=(u,lab)=>u?h('div',null,h('div',{class:'hint',style:'margin:0 0 2px',text:lab}),h('img',{src:u,alt:'',style:'width:100%;max-height:150px;object-fit:contain;border-radius:8px;background:#000;margin-bottom:8px',onclick:()=>zoom(u)})):null;
-    const box=h('div',{style:'display:grid;gap:6px'}),tot=h('p',{class:'hint',style:'margin:4px 0'});
+    const box=h('div',{style:'display:grid;gap:6px'});
     const gk=()=>[...box.children].map(c=>c._g());
-    const upT=()=>{const g=gk().filter(x=>x.n);tot.textContent='Rank '+(r.p.value||'-')+' \u00b7 Total kills: '+(g.length?g.reduce((a,x)=>a+x.k,0):(r.k.value||0))};
+    const sumK=()=>gk().filter(x=>x.n).reduce((a,x)=>a+x.k,0);
+    const totI=h('input',{type:'number',min:'0',max:'999',inputmode:'numeric',value:String(ni(r.k.value,0,999,0)),style:'margin:0;width:84px;text-align:center'});
+    let manual=false;totI.addEventListener('input',()=>{manual=true});
     const line=x=>{const n=h('input',{type:'text',maxlength:'30',placeholder:'IGN',value:x.n,style:'margin:0;flex:1;min-width:0'}),k=h('input',{type:'number',min:'0',max:'99',inputmode:'numeric',value:String(x.k||0),style:'margin:0;width:70px;text-align:center'});
-      const row=h('div',{style:'display:flex;gap:6px'},n,k);row._g=()=>({n:cl(n.value,30).trim(),k:ni(k.value,0,99,0)});box.append(row)};
+      const row=h('div',{style:'display:flex;gap:6px'},n,k);row._g=()=>({n:cl(n.value,30).trim(),k:ni(k.value,0,99,0)});box.append(row);return row};
     (list.length?list:[{n:'',k:0}]).forEach(line);
-    box.addEventListener('input',upT);upT();
-    const add=h('button',{type:'button',class:'btn ghost',style:'margin-top:8px',onclick:()=>{line({n:'',k:0});upT()}},'+ Add player');
-    return modal({title:(r.slot?r.slot+'. ':'')+r.t.name,body:[big(r.lobUrl,'Lobby'),big(r.resUrl,'Result'),tot,box,add].filter(Boolean),
-      actions:[{label:'Close',value:null},{label:last?'Finish':'Next \u2192',kind:'primary',value:()=>gk().filter(x=>x.n)}]});
+    box.addEventListener('input',()=>{if(!manual&&gk().some(x=>x.n))totI.value=String(sumK())});
+    const info=h('div',{style:'display:flex;align-items:center;gap:10px;margin:6px 0'},h('span',{class:'hint',style:'flex:1;margin:0',text:'Rank '+(r.p.value||'-')}),h('span',{class:'hint',style:'margin:0',text:'Total kills'}),totI);
+    const snap=()=>JSON.stringify([gk(),totI.value]),init=snap();
+    const warn=h('div',{class:'pc',style:'display:none;margin:0 0 8px;border-color:#ff5470'},h('p',{style:'margin:0 0 8px',text:'Your changes are not saved. Leave without saving?'}),
+      h('div',{class:'two'},h('button',{class:'btn ghost',type:'button',onclick:()=>{warn.style.display='none'}},'Stay'),h('button',{class:'btn danger',type:'button',onclick:()=>{document.querySelector('#modalRoot .macts button').click()}},'Leave')));
+    const add=h('button',{type:'button',class:'btn ghost',style:'margin-top:8px',onclick:()=>{const row=line({n:'',k:0});const f=row.querySelector('input');if(f)f.focus()}},'+ Add player');
+    return modal({title:(r.slot?r.slot+'. ':'')+r.t.name,noFocus:true,
+      onBack:()=>{if(snap()!==init&&warn.style.display==='none'){warn.style.display='block';return false}},
+      body:[warn,big(r.lobUrl,'Lobby'),big(r.resUrl,'Result'),info,box,add].filter(Boolean),
+      actions:[{label:'Close',value:null},{label:last?'Finish':'Next \u2192',kind:'primary',value:()=>({pl:gk().filter(x=>x.n),tot:ni(totI.value,0,999,0)})}]});
   }
   async function openCheck(r){
     let sq=seqRows();if(!sq.includes(r))sq=[r];
     for(let i=sq.indexOf(r);i<sq.length;i++){
       const c=sq[i],v=await checkOne(c,i===sq.length-1);
       if(!v)return;
-      c.pl=v;c.plTxt();
-      if(v.length){c.k.value=String(v.reduce((a,x)=>a+x.k,0));c.k.dispatchEvent(new Event('input'))}
-      c.checked=true;setChk(c);upVc();
+      c.pl=v.pl;c.plTxt();c.k.value=String(v.tot);c.k.dispatchEvent(new Event('input'));
+      c.checked=true;setChk(c);S.ptDirty=true;upVc();
     }
     toast('All teams checked','ok');
   }
@@ -1105,12 +1220,12 @@ function viewTableRes(){
     d.players=d.players.filter(q=>q.matchNumber!==cur);
     rows.forEach(r=>{const pp=ni(r.p.value,0,99,0);if(pp>0)r.pl.forEach(x=>d.players.push({name:x.n,teamName:r.t.name,scrimsName:d.tournament.name,matchNumber:cur,kills:x.k,position:pp,isTemporary:false,isCalculateTemporary:false}))});
     d.eventDetails.updatedAt=Date.now();
-    await saveEvent(d,ev.key);if(quiet===true)return true;toast('Match '+cur+' saved','ok');render();
+    await saveEvent(d,ev.key);S.ptDirty=false;if(quiet===true)return true;toast('Match '+cur+' saved','ok');render();
   };
   const delMatch=async()=>{
     if(!await ask('Delete Match '+cur+'?','Its results will be removed from the table.','Delete','danger'))return;
     d.matchData=d.matchData.filter(m=>m.matchNumber!==cur);d.matchData.forEach(m=>{if(m.matchNumber>cur)m.matchNumber--});d.players=d.players.filter(q=>q.matchNumber!==cur);d.players.forEach(q=>{if(q.matchNumber>cur)q.matchNumber--});
-    await saveEvent(d,ev.key);S.tm=Math.max(1,cur-1);render();
+    await saveEvent(d,ev.key);S.ptDirty=false;S.tm=Math.max(1,cur-1);render();
   };
   const addTeam=async()=>{
     const inp=h('input',{type:'text',maxlength:'80',placeholder:'Team name'});
@@ -1156,23 +1271,33 @@ function viewTableRes(){
   const vc=hasRef?h('div',{class:'hint',style:'margin:0 0 8px'}):null;
   const upVc=()=>{if(!vc)return;const act=rows.filter(isAct),dn=act.filter(r=>r.checked).length;vc.textContent=act.length?'Checked '+dn+' / '+act.length+' teams':''};
   async function aiFill(){
-    const R=S.ptRef,res=hasRef?(R.res||R.list):[];
-    if(!res.length){toast('Upload result screenshots first','err');return}
-    if(!GEM.key()&&!await gemSettings())return;
+    const R=S.ptRef,res=hasR()?(R.res||R.list):[];
+    if(!res.length){toast('Upload screenshots first','err');return false}
+    if(!GEM.key()&&!await gemSettings())return false;
+    const sc=scanUI('Reading screenshots with AI\u2026');
     aiBtn.disabled=true;aiBtn.textContent='Reading screenshots\u2026';
     try{
-      const out=await gemRead(rows.map(r=>({name:r.t.name,slotNumber:r.slot})),lobList(),res,!!R.mixed);
-      rows.forEach(r=>{r.p.style.outline='';r.k.style.outline='';r.clr()});
-      const byC=new Map(rows.map(r=>[compact(r.t.name),r]));
-      let n=0;const jobs=[];
-      out.forEach(x=>{
+      const mixed=!!R.mixed,L0=lobList();
+      const rd=await gemRead(rows.map(r=>({name:r.t.name,slotNumber:r.slot})),L0,res,mixed),out=rd.teams;
+      sc.set('Matching teams\u2026');
+      rows.forEach(r=>{r.p.style.outline='';r.k.style.outline='';r.el.style.background='';r.clr()});
+      const byC=new Map(rows.map(r=>[compact(r.t.name),r])),cand=[];
+      out.forEach((x,xi)=>{
         if(!x)return;
-        let r=null;const sl=Number(x.slot);
-        if(sl)r=rows.find(q=>q.slot===sl)||null;
-        const c=compact(x.name);
-        if(!r&&c){r=byC.get(c)||null;
-          if(!r){let bd=99;rows.forEach(q=>{const cq=compact(q.t.name),dd=lev(c,cq),lim=Math.max(1,Math.floor(Math.max(c.length,cq.length)*.25));if(dd<bd&&dd<=lim){bd=dd;r=q}})}}
-        if(!r)return;
+        const c=compact(x.name||''),sl=Number(x.slot);
+        const dist=r=>{const cq=compact(r.t.name);return c?lev(c,cq)/Math.max(1,c.length,cq.length):.6};
+        if(sl){const r=rows.find(q=>q.slot===sl);if(r)cand.push({xi,r,sc:dist(r),slot:true})}
+        if(c){const e=byC.get(c);if(e)cand.push({xi,r:e,sc:.01});
+          rows.forEach(q=>{const cq=compact(q.t.name),dd=lev(c,cq),lim=Math.max(1,Math.floor(Math.max(c.length,cq.length)*.25));if(dd<=lim)cand.push({xi,r:q,sc:.05+dd/Math.max(1,c.length,cq.length)})})}
+      });
+      cand.sort((a,b)=>a.sc-b.sc);
+      const usedR=new Set(),assign=new Map();
+      cand.forEach(k=>{if(usedR.has(k.r)||assign.has(k.xi))return;usedR.add(k.r);assign.set(k.xi,{r:k.r,weak:!!k.slot&&k.sc>.5})});
+      let n=0,unmatched=0;const jobs=[];
+      out.forEach((x,xi)=>{
+        if(!x)return;
+        const a=assign.get(xi);if(!a){unmatched++;return}
+        const r=a.r;if(a.weak)r.el.style.background='rgba(245,165,36,.1)';
         const rk=x.rank==null?0:ni(x.rank,0,99,0),kl=x.kills==null?null:ni(x.kills,0,999,0);
         if(rk>0)r.p.value=String(rk);
         if(kl!=null)r.k.value=String(kl);
@@ -1185,48 +1310,86 @@ function viewTableRes(){
       rows.forEach(r=>{const pp=ni(r.p.value,0,99,0);if(pp)cnt.set(pp,(cnt.get(pp)||0)+1)});
       let bad=0;
       rows.forEach(r=>{const pp=ni(r.p.value,0,99,0);if(pp&&cnt.get(pp)>1){r.p.style.outline='2px solid #ff5470';bad++}});
+      let ci=0;
       for(const [r,x] of jobs){
+        ci++;sc.set('Cropping '+ci+' of '+jobs.length+'\u2026');
         let ru='',lu='';
         try{ru=await gemStrip(res[ni(x.img,1,res.length,1)-1],x.box_2d)}catch(e){}
-        try{const L=lobList();if(L.length&&x.lobby_img&&x.lobby_box)lu=await gemStrip(L[ni(x.lobby_img,1,L.length,1)-1],x.lobby_box)}catch(e){}
+        try{const LL=((x.lobby_from||'').toUpperCase()==='IMAGE'||(mixed&&!L0.length))?res:L0;if(LL.length&&x.lobby_img&&x.lobby_box)lu=await gemStrip(LL[ni(x.lobby_img,1,LL.length,1)-1],x.lobby_box)}catch(e){}
         if(ru||lu)setCrops(r,lu,ru);
       }
-      reorder();upVc();
+      if(mixed){
+        const kinds=new Map();
+        (rd.kinds||[]).forEach(k=>{const i=Number(k&&k.n);if(i>=1&&i<=res.length)kinds.set(i,String(k.type||'').toLowerCase().indexOf('lob')===0?'lobby':'result')});
+        out.forEach(x=>{if(!x)return;const ii=ni(x.img,0,res.length,0);if(ii&&!kinds.has(ii))kinds.set(ii,'result');
+          const li=ni(x.lobby_img,0,res.length,0);if(li&&(x.lobby_from||'').toUpperCase()==='IMAGE'&&!kinds.has(li))kinds.set(li,'lobby')});
+        const nl=[],nr=[];res.forEach((u,i)=>(kinds.get(i+1)==='lobby'?nl:nr).push(u));
+        S.ptRef.mixed=false;S.ptRef.res=nr.length?nr:res.slice();
+        if(LKo.on){if(nl.length){LKo.list=nl;lockSave(ev.key,LKo)}}else S.ptRef.lobby=nl;
+        S.ptRef.list=lobList().concat(S.ptRef.res);
+        drawSecs();
+      }
+      reorder();upVc();S.ptDirty=true;
       const miss=rows.length-n;
-      toast('AI filled '+n+' of '+rows.length+' teams'+(miss>0?'. '+miss+' not in the screenshots, left empty.':'.')+(bad?' Same rank used twice, check the red boxes.':' Tap each team to check.'),bad?'err':'ok');
+      toast('AI filled '+n+' of '+rows.length+' teams'+(unmatched?'. '+unmatched+' could not be matched':(miss>0?'. '+miss+' not in the screenshots, left empty':''))+'.'+(bad?' Same rank used twice, check the red boxes.':' Tap each team to check.'),bad?'err':'ok');
       return true;
     }catch(e){
       toast('AI failed: '+(e&&e.message?e.message:'unknown error'),'err');return false;
-    }finally{aiBtn.disabled=false;aiBtn.textContent='\u2728 Auto-fill with AI'}
+    }finally{sc.hide();aiBtn.disabled=false;aiBtn.textContent='\u2728 Auto-fill with AI';decorBtn(aiBtn)}
   }
   const LKo=lockGet(ev.key);
-  const lobList=()=>LKo.on?LKo.list:(hasRef?(S.ptRef.lobby||[]):[]);
-  const setLobby=l=>{if(LKo.on){LKo.list=l;lockSave(ev.key,LKo)}else if(hasRef){S.ptRef.lobby=l;S.ptRef.list=l.concat(S.ptRef.res||[])}else S.ptRef={m:cur,list:l,lobby:l,res:[],mixed:false};render()};
+  const hasR=()=>!!(S.ptRef&&S.ptRef.m===cur&&(S.ptRef.list||[]).length>0);
+  const lobList=()=>LKo.on?LKo.list:(hasR()?(S.ptRef.lobby||[]):[]);
+  const setLobby=(l,quiet)=>{
+    if(LKo.on){LKo.list=l;lockSave(ev.key,LKo)}
+    else if(hasR()){S.ptRef.lobby=l;S.ptRef.list=l.concat(S.ptRef.res||[])}
+    else{S.ptRef={m:cur,list:l,lobby:l,res:[],mixed:false};render();return}
+    if(!quiet)drawSecs();
+  };
   const zoom=u=>modal({title:'Screenshot',body:h('img',{src:u,alt:'',style:'width:100%;border-radius:8px'}),actions:[{label:'Close',kind:'primary',value:true}]});
   const pickShots=(multi,cb)=>{const f=h('input',{type:'file',accept:'image/*',multiple:!!multi,style:'display:none'});
     f.onchange=async()=>{const fs=[...f.files].slice(0,15);if(!fs.length)return;try{const o=[];for(const x of fs)o.push(await readShot(x));cb(o)}catch(e){toast('Could not read the screenshot','err')}};f.click()};
   const thumb='height:100px;width:150px;object-fit:cover;border-radius:8px;border:1px solid var(--line)';
-  const lobEls=lobList().map((u,i)=>h('div',{style:'flex:0 0 auto;width:150px'},h('img',{src:u,alt:'',style:thumb,onclick:()=>zoom(u)}),
-    h('div',{style:'display:flex;gap:6px;margin-top:4px'},
-      h('button',{class:'btn ghost',type:'button',style:'flex:1;min-height:40px;padding:4px',onclick:()=>pickShots(false,o=>{const l=lobList().slice();l[i]=o[0];setLobby(l)})},'Update'),
-      h('button',{class:'btn ghost',type:'button',style:'min-height:40px;padding:4px 10px','aria-label':'Delete',onclick:()=>{const l=lobList().slice();l.splice(i,1);setLobby(l)}},'\u2715'))));
+  const rescan=()=>{if(hasR()&&(S.ptRef.res||[]).length)setTimeout(aiFill,150)};
+  const toResult=i=>{const l=lobList().slice(),[u]=l.splice(i,1);if(!u)return;setLobby(l,true);S.ptRef.res=(S.ptRef.res||[]).concat(u);S.ptRef.list=lobList().concat(S.ptRef.res);drawSecs();rescan()};
+  const toLobby=j=>{const R=S.ptRef,rs=(R.res||[]).slice(),[u]=rs.splice(j,1);if(!u||!rs.length){toast('Keep at least one result screenshot','err');return}R.res=rs;setLobby(lobList().concat(u),true);S.ptRef.list=lobList().concat(S.ptRef.res);drawSecs();rescan()};
   const lockTgl=async()=>{
     LKo.on=!LKo.on;
-    if(LKo.on&&hasRef&&(S.ptRef.lobby||[]).length)LKo.list=S.ptRef.lobby.slice();
-    await lockSave(ev.key,LKo);toast(LKo.on?'Lobby will be reused in next matches':'Lobby lock off','ok');render();
+    if(LKo.on&&hasR()&&(S.ptRef.lobby||[]).length)LKo.list=S.ptRef.lobby.slice();
+    await lockSave(ev.key,LKo);toast(LKo.on?'Lobby will be reused in next matches':'Lobby lock off','ok');drawSecs();
   };
-  const lobSec=h('div',{class:'pc',style:'margin-bottom:10px'},h('b',{text:'1. Lobby screenshots'}),
-    h('p',{class:'hint',style:'margin:4px 0',text:'Optional. Take it when all players are alive.'}),
-    lobEls.length?h('div',{style:'display:flex;gap:8px;overflow-x:auto;padding:6px 0'},...lobEls):null,
-    h('button',{class:'btn ghost',type:'button',style:'margin-top:6px',onclick:()=>pickShots(true,o=>setLobby(lobList().concat(o).slice(0,15)))},'\uff0b Add lobby screenshots'),
-    h('div',{style:'display:flex;align-items:center;justify-content:space-between;margin-top:10px'},h('b',{text:'Remember lobby'}),
-      h('button',{class:'btn '+(LKo.on?'primary':'ghost'),type:'button',style:'min-height:40px;padding:4px 16px',onclick:lockTgl},LKo.on?'ON':'OFF')),
-    h('p',{class:'hint',style:'margin:6px 0 0',text:'ON: this lobby is used in the next matches too. Add a new lobby screenshot any time to update it.'}));
-  const resSec=hasRef&&(S.ptRef.res||[]).length?h('div',{class:'pc',style:'margin-bottom:10px'},h('b',{text:'2. Result screenshots (tap to enlarge)'}),
-    h('div',{style:'display:flex;gap:8px;overflow-x:auto;padding:6px 0'},...S.ptRef.res.map(u=>h('img',{src:u,alt:'',style:'height:120px;border-radius:8px;flex:0 0 auto;border:1px solid var(--line)',onclick:()=>zoom(u)}))),
-    h('p',{class:'hint',style:'margin:0',text:'Check each team below, then tap Done.'})):null;
+  const lobSec=h('div',{class:'pc',style:'margin-bottom:10px'}),resSec=h('div',{class:'pc',style:'margin-bottom:10px'});
+  const buildLob=()=>{
+    const els=lobList().map((u,i)=>h('div',{style:'flex:0 0 auto;width:150px'},h('img',{src:u,alt:'',style:thumb,onclick:()=>zoom(u)}),
+      h('div',{style:'display:flex;gap:6px;margin-top:4px'},
+        h('button',{class:'btn ghost',type:'button',style:'flex:1;min-height:40px;padding:4px;font-size:12px',onclick:()=>toResult(i)},'This is result'),
+        h('button',{class:'btn ghost',type:'button',style:'min-height:40px;padding:4px 10px','aria-label':'Delete',onclick:()=>{const l=lobList().slice();l.splice(i,1);setLobby(l)}},'\u2715'))));
+    return[h('b',{text:'1. Lobby screenshots'}),
+      h('p',{class:'hint',style:'margin:4px 0',text:'Optional. Take it when all players are alive.'}),
+      els.length?h('div',{style:'display:flex;gap:8px;overflow-x:auto;padding:6px 0'},...els):h('p',{class:'hint',style:'margin:4px 0',text:'No lobby screenshot yet.'}),
+      h('button',{class:'btn ghost',type:'button',style:'margin-top:6px',onclick:()=>pickShots(true,o=>setLobby(lobList().concat(o).slice(0,15)))},'\uff0b Add lobby screenshots'),
+      h('div',{style:'display:flex;align-items:center;justify-content:space-between;margin-top:10px'},h('b',{text:'Remember lobby'}),
+        h('button',{class:'btn '+(LKo.on?'primary':'ghost'),type:'button',style:'min-height:40px;padding:4px 16px',onclick:lockTgl},LKo.on?'ON':'OFF')),
+      h('p',{class:'hint',style:'margin:6px 0 0',text:'ON: this lobby is used in the next matches too. Add a new lobby screenshot any time to update it.'})];
+  };
+  const buildRes=()=>{
+    const R=S.ptRef,rs=(R&&R.m===cur?R.res:[])||[];
+    if(!rs.length)return null;
+    return[h('b',{text:(R.mixed?'2. Screenshots':'2. Result screenshots')+' (tap to enlarge)'}),
+      h('div',{style:'display:flex;gap:8px;overflow-x:auto;padding:6px 0'},...rs.map((u,j)=>h('div',{style:'flex:0 0 auto'},h('img',{src:u,alt:'',style:'height:120px;border-radius:8px;display:block;border:1px solid var(--line)',onclick:()=>zoom(u)}),
+        R.mixed?null:h('button',{class:'btn ghost',type:'button',style:'width:100%;min-height:40px;padding:4px;font-size:12px;margin-top:4px',onclick:()=>toLobby(j)},'This is lobby')))),
+      h('p',{class:'hint',style:'margin:0',text:'Check each team below, then tap Done.'})];
+  };
+  function drawSecs(){lobSec.replaceChildren(...buildLob());const b=buildRes();resSec.style.display=b?'':'none';resSec.replaceChildren(...(b||[]))}
+  drawSecs();
   aiSet.style.width='100%';
   const aiRow=hasRef?h('div',{class:'two',style:'margin-bottom:10px'},aiBtn,aiSet):h('div',{style:'margin-bottom:10px'},aiSet);
+  const leaveGuard=async fn=>{
+    if(!S.ptDirty){fn();return}
+    const v=await modal({title:'Save this match?',body:h('p',{class:'hint',text:'Match '+cur+' is not saved yet.'}),actions:[{label:'Stay',value:'s'},{label:'Discard',kind:'danger',value:'d'},{label:'Save & leave',kind:'primary',value:'v'}]});
+    if(v==='d'){S.ptDirty=false;fn()}else if(v==='v'){if(await save(true))fn()}
+  };
+  S.leaveFn=leaveGuard;
   const complete=async()=>{
     const empty=rows.every(r=>!ni(r.p.value,0,99,0));
     if(empty&&hasRef){if(!await aiFill())return}
@@ -1235,18 +1398,18 @@ function viewTableRes(){
   const compBtn=h('button',{class:'btn primary wide cta',type:'button',style:'margin-bottom:10px',onclick:complete},'\u26a1 Complete: fill, save & make poster');
   const topBar=h('div',{class:'two',style:'margin-bottom:10px'},
     h('button',{class:'btn primary',type:'button',onclick:save},'Save Match '+cur),
-    h('button',{class:'btn ghost',type:'button',onclick:()=>go('event',ev.key)},'View table'));
+    h('button',{class:'btn ghost',type:'button',onclick:()=>leaveGuard(()=>go('event',ev.key))},'View table'));
   const tools=h('div',{class:'row',style:'margin-bottom:10px'},
     h('button',{class:'btn ghost',type:'button',style:'flex:1',onclick:quickRank},'Quick rank'),
     h('button',{class:'btn ghost',type:'button',style:'flex:1',onclick:addTeam},'+ Add team'),
     mx>=cur?h('button',{class:'btn ghost dng',type:'button',style:'flex:1',onclick:delMatch},'Delete match'):null);
   sets.style.margin='0 0 12px';
-  const page=h('div',{class:'page'},pageHead(d.tournament.name,()=>go('event',ev.key)),
+  const page=h('div',{class:'page'},pageHead(d.tournament.name,()=>leaveGuard(()=>go('event',ev.key))),
     h('p',{class:'hint',text:'Enter each team\u2019s rank and kills for the match. Points are calculated automatically.'}),
     tabs,compBtn,topBar,lobSec,resSec,aiRow,vc,tools,sets,head,listBox,
     h('div',{style:'position:sticky;bottom:0;z-index:5;background:var(--card);padding:10px 0;padding-bottom:calc(10px + env(safe-area-inset-bottom,0px));margin-top:14px;display:flex;gap:10px;box-shadow:0 -10px 16px -10px rgba(0,0,0,.6)'},
       h('button',{class:'btn primary',type:'button',style:'flex:1',onclick:save},'Save Match '+cur),
-      h('button',{class:'btn ghost',type:'button',onclick:()=>go('event',ev.key)},'View table')));
+      h('button',{class:'btn ghost',type:'button',onclick:()=>leaveGuard(()=>go('event',ev.key))},'View table')));
   if(S.ptAutoAI){S.ptAutoAI=false;if(hasRef)setTimeout(aiFill,300)}
   return page;
 }
@@ -1597,7 +1760,7 @@ async function removeByMatch(ev){
 }
 function exportCsv(ev){
   const d=ev.data,rows=standings(d),kp=Number(d.tournament.killPoint)||0,mx=Math.max(0,...d.matchData.map(m=>m.matchNumber));
-  const q=v=>{v=String(v==null?'':v);return/[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+  const q=v=>{v=String(v==null?'':v);if(/^[=+\-@\t\r]/.test(v)&&isNaN(Number(v)))v="'"+v;return/[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
   const hdr=['#','Team','Slot','Matches','WWCD','Placement pts','Kills','Kill pts','Bonus/Penalty','Total'];
   for(let i=1;i<=mx;i++)hdr.push('M'+i+' Rank','M'+i+' Kills');
   const L=[hdr.map(q).join(',')];
@@ -2177,7 +2340,7 @@ const filled=r=>r.T.filter(t=>t.k).length,slotOf=(r,k)=>r.T.find(t=>t.k===k);
 async function saveReg(r){r._lw=Date.now();await DB.put('regs',r);if(r.sb||sheetBase())pushSoon(r);const i=S.regs.findIndex(x=>x.key===r.key);if(i>=0)S.regs[i]=r;else S.regs.unshift(r)}
 const loS=r=>r.sl0||1,hiS=r=>r.sl1||r.N,capOf=r=>hiS(r)-loS(r)+1,inR=(r,k)=>k>=loS(r)&&k<=hiS(r);
 const letter=s=>(String(s||'').match(/[\p{L}\p{N}]/u)||['x'])[0];
-const mkCode=(ev,tm,used)=>{let c,n=0;do{c=letter(ev).toUpperCase()+letter(tm).toLowerCase()+'-'+(1000+Math.floor(Math.random()*9000))}while(used&&used.has(c)&&++n<50);return c};
+const mkCode=(ev,tm,used)=>{let c,n=0;do{c=letter(ev).toUpperCase()+letter(tm).toLowerCase()+'-'+(1000+(crypto.getRandomValues(new Uint32Array(1))[0]%9000))}while(used&&used.has(c)&&++n<50);return c};
 const shortGet=u=>{try{return JSON.parse(localStorage.getItem('ts_short')||'{}')[u]||''}catch(e){return ''}};
 async function shortUrl(u){
   const g=shortGet(u);if(g)return g;
@@ -2259,14 +2422,14 @@ function shortRow(r,link){
   const mk=h('button',{class:'btn ghost sm',type:'button',style:'flex:1',onclick:async()=>{const u=await shortUrl(link);if(u===link){toast('Short link could not be made. Use the registration link.','err');return}showShort(u)}},'Make short link');
   if(shortGet(link))showShort(shortGet(link));
   const tools=h('div',{class:'row',style:'margin-top:8px;gap:8px'},
-    h('button',{class:'btn ghost sm',type:'button',style:'flex:1',onclick:()=>window.open(link,'_blank')},'Test link'),
+    h('button',{class:'btn ghost sm',type:'button',style:'flex:1',onclick:()=>openSafe(link,'_blank')},'Test link'),
     h('button',{class:'btn ghost sm',type:'button',style:'flex:1',onclick:()=>showQr(r,link)},'QR code'),mk);
   return h('div',null,direct,tools,shortBox);
 }
 function nextFree(r){const lo=loS(r),hi=hiS(r),f=Math.min(hi,Math.max(lo,r.first||lo));for(let k=f;k<=hi;k++)if(!slotOf(r,k))return k;for(let k=lo;k<f;k++)if(!slotOf(r,k))return k;return 0}
 const SITE='https://3d-star.github.io/TS-TOOLS-/';
 const siteBase=()=>/^https?:$/.test(location.protocol)?location.origin+location.pathname:SITE;
-const joinLink=r=>(r.sb||sheetBase())?siteBase()+'?j='+sidOf(r.sb||sheetBase())+'.'+r.key:siteBase()+'?join='+enc(toJ(r));
+const joinLink=r=>(r.sb||sheetBase())?siteBase()+'?j='+((CONFIG.sid&&sidOf(r.sb||sheetBase())===CONFIG.sid)?'':sidOf(r.sb||sheetBase())+'.')+r.key:siteBase()+'?join='+enc(toJ(r));
 async function copyT(t,m){try{await navigator.clipboard.writeText(t);toast(m||'Copied','ok')}catch(e){toast('Could not copy','err')}}
 async function shareText(title,text){if(navigator.share){try{await navigator.share({title,text})}catch(e){}}else copyT(text)}
 const avatar=(t,sz)=>h('span',{class:'badge',style:'flex:0 0 '+sz+'px;height:'+sz+'px;overflow:hidden;font-size:15px'},t.l||t.logo?h('img',{src:t.l||t.logo,alt:'',style:'width:100%;height:100%;object-fit:cover'}):(t.n[0]||'?').toUpperCase());
@@ -2290,8 +2453,10 @@ function linkCard(r){
   const mt=r.at?new Date(r.at):null,st=[['Slots',String(r.N)],['Team size',r.m]];
   if(r.pz)st.push(['Prize pool',r.pz]);
   if(mt&&!isNaN(mt))st.push(['Match',mt.toLocaleString([],{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})]);
-  return h('div',{class:'lk2',style:'--c:'+(r.col||(thm()&&thm().accent)||COLS[0])},h('div',{class:'lk2t'},h('span',{class:'lk2g',text:r.g}),h('span',{class:'lk2s'},h('i'),'Registration open')),
-    h('h4',{text:r.n||'Event name'}),r.org?h('p',{text:'Presented by '+r.org}):null,
+  const ks=['g','t','l'].includes(r.ks)?r.ks:'g',lg=r.olg&&/^data:image\//.test(r.olg)?r.olg:'';
+  return h('div',{class:'lk2 k'+ks,style:'--c:'+(r.col||(thm()&&thm().accent)||COLS[0])},h('div',{class:'lk2t'},h('span',{class:'lk2g',text:[r.g,r.se].filter(Boolean).join(' \u00b7 ')}),h('span',{class:'lk2s'},h('i'),'Registration open')),
+    h('div',{class:'lk2h'},lg?h('img',{class:'lk2l',src:lg,alt:''}):null,h('div',null,h('h4',{text:r.n||'Event name'}),r.org?h('p',{text:'Presented by '+r.org}):null)),
+    r.ds?h('p',{class:'lk2d',text:r.ds.length>110?r.ds.slice(0,107)+'...':r.ds}):null,
     h('div',{class:'lk2r'},st.slice(0,4).map(x=>h('div',null,h('small',{text:x[0]}),h('b',{text:x[1]})))),h('div',{class:'lk2b',text:'Register now'}));
 }
 function showPreview(r){
@@ -2311,7 +2476,7 @@ function viewRegs(){
 function viewRegNew(r0){
   const E=!!r0;
   const D=E?null:loadRegDef();
-  const st={kd:E?(r0.kind||'scrims'):(D&&D.kd)||'scrims',m:E?r0.m:(D&&MODES[D.m]?D.m:'Squad'),col:E?(r0.col||COLS[0]):(D&&/^#[0-9a-f]{6}$/i.test(D.col)?D.col:COLS[0]),ss:E?(r0.ss||1):(D&&D.ss)||1,tasks:E?(r0.tk||[]).map(t=>({...t})):(D&&Array.isArray(D.tk)?D.tk.map(t=>({...t,id:uid().slice(-8)})):[]),sc:E?(r0.sc||[]).map(x=>({...x})):[]};
+  const st={ks:E?(r0.ks||'g'):'g',kd:E?(r0.kind||'scrims'):(D&&D.kd)||'scrims',m:E?r0.m:(D&&MODES[D.m]?D.m:'Squad'),col:E?(r0.col||COLS[0]):(D&&/^#[0-9a-f]{6}$/i.test(D.col)?D.col:COLS[0]),ss:E?(r0.ss||1):(D&&D.ss)||1,tasks:E?(r0.tk||[]).map(t=>({...t})):(D&&Array.isArray(D.tk)?D.tk.map(t=>({...t,id:uid().slice(-8)})):[]),sc:E?(r0.sc||[]).map(x=>({...x})):[]};
   const I2=(ph,max)=>h('input',{type:'text',maxlength:max,placeholder:ph});
   const name=I2('Event name',60),org=I2('Your org name',40),num=h('input',{type:'text',inputmode:'tel',placeholder:'WhatsApp number',maxlength:'12',style:'margin:0'});
   const cc=h('select',{style:'width:96px;margin:0'},CC.map(x=>h('option',{value:x,text:x})));
@@ -2319,6 +2484,7 @@ function viewRegNew(r0){
   const game=h('select',null,GAMES.map(x=>h('option',{value:x,text:x})));
   const slots=h('input',{type:'number',min:'2',max:'100',value:'25'}),at=h('input',{type:'datetime-local'}),grp=I2('https://chat.whatsapp.com/…',200);
   const tr=opts=>{const s=h('select',{style:'width:auto;margin:0;min-width:150px'},opts.map(o=>h('option',{value:o[0],text:o[1]})));const d=h('input',{type:'datetime-local',style:'display:none;margin-top:8px'});s.onchange=()=>{d.style.display=s.value==='d'?'':'none'};return{s,d,get:()=>s.value==='d'?d.value:s.value}};
+  const kseg=h('div',{class:'seg'},[['g','Gradient'],['t','Ticket'],['l','Light']].map(([k,t])=>h('button',{type:'button','data-k':k,class:k===st.ks?'on':'',onclick:()=>{st.ks=k;[...kseg.children].forEach(b=>b.classList.toggle('on',b.dataset.k===k));sum()}},t)));
   const op=tr([['n','Now'],['d','Set date']]),cs=tr([['s','At match start'],['d','Set date'],['m','Manual']]);
   const sw=(t,d,on)=>{const c=h('input',{type:'checkbox',checked:on});return{c,el:h('label',{class:'swr'},h('span',null,h('b',{text:t}),d?h('small',{text:d}):null),h('span',{class:'tg'},c,h('i')))}};
   const auto=sw('Auto-approve teams','Teams get a slot immediately, without review',false),wd=sw('Teams can withdraw','From their team page',true),lg=sw('Ask for team logo','Shown on the slot list and posters',false),ig=sw('Ask for IGNs','In-game name of every player',true),pi=sw('Ask for player IDs','Character ID of every player',false),dr=sw('Drop locations','Teams pick a drop spot per map',false);
@@ -2357,7 +2523,7 @@ function viewRegNew(r0){
     h('label',null,'Note (optional)',h('input',{type:'text',maxlength:'80',placeholder:'e.g. Room ID shared 10 min before',value:x.x,oninput:e=>x.x=e.target.value})))));
     if(!st.sc.length)scl.append(h('p',{class:'hint',text:'No schedule yet. Teams will see it on the registration page.'}))};
   const addS=h('button',{class:'btn ghost wide',type:'button',onclick:()=>{if(st.sc.length>=10){toast('Maximum 10 items','err');return}st.sc.push({id:uid().slice(-6),ti:'Match '+(st.sc.length+1),at:'',x:''});paintS();sum()}},'+ Add to schedule');
-  const cfg=()=>({key:E?r0.key:uid(),n:cl(name.value,60).trim(),org:cl(org.value,40).trim(),wa:(dig(cc.value,4)+dig(num.value,12)).slice(0,15),pz:cl(prize.value,40).trim(),se:cl(season.value,30).trim(),ds:cl(desc.value,500).trim(),col:st.col,g:game.value,m:st.m,N:ni(slots.value,2,100,25),ss:st.ss,op:op.get()==='n'?'':op.get(),cx:cs.get()||'s',at:at.value,tk:st.tasks.map(t=>({id:t.id,t:t.t,ti:cl(t.ti,40).trim(),u:cl(t.u,200).trim(),a:cl(t.a,10).trim(),x:cl(t.x,120).trim()})),grp:cl(grp.value,200).trim(),olg:st.olg,pt:cl(ptI.value,60).trim(),msg:cl(msgT.value,400).trim(),auto:auto.c.checked,wd:wd.c.checked,lg:lg.c.checked,ig:ig.c.checked,pi:pi.c.checked,dm:dm.v,maps:dr.c.checked?mps.filter(x=>x.c.checked).map(x=>x.m):[],sc:st.sc.filter(x=>x.ti.trim()||x.at).map(x=>({id:x.id,ti:cl(x.ti,40).trim(),at:x.at||'',x:cl(x.x,80).trim()})),st:E?r0.st:'Open',first:E?r0.first:1,T:E?r0.T:[],created:E?r0.created:Date.now(),tok:E?r0.tok:undefined,ac:E?r0.ac:undefined,rm:E?(r0.rm||[]):[],kind:st.kd,gs:st.kd==='tournament'?ni(gsI.value,1,100,5):0,sl0:ni(s0.value,1,100,1),sl1:ni(s1.value,1,100,ni(slots.value,2,100,25))});
+  const cfg=()=>({key:E?r0.key:uid(),n:cl(name.value,60).trim(),org:cl(org.value,40).trim(),wa:(dig(cc.value,4)+dig(num.value,12)).slice(0,15),pz:cl(prize.value,40).trim(),se:cl(season.value,30).trim(),ds:cl(desc.value,500).trim(),col:st.col,ks:st.ks,g:game.value,m:st.m,N:ni(slots.value,2,100,25),ss:st.ss,op:op.get()==='n'?'':op.get(),cx:cs.get()||'s',at:at.value,tk:st.tasks.map(t=>({id:t.id,t:t.t,ti:cl(t.ti,40).trim(),u:cl(t.u,200).trim(),a:cl(t.a,10).trim(),x:cl(t.x,120).trim()})),grp:cl(grp.value,200).trim(),olg:st.olg,pt:cl(ptI.value,60).trim(),msg:cl(msgT.value,400).trim(),auto:auto.c.checked,wd:wd.c.checked,lg:lg.c.checked,ig:ig.c.checked,pi:pi.c.checked,dm:dm.v,maps:dr.c.checked?mps.filter(x=>x.c.checked).map(x=>x.m):[],sc:st.sc.filter(x=>x.ti.trim()||x.at).map(x=>({id:x.id,ti:cl(x.ti,40).trim(),at:x.at||'',x:cl(x.x,80).trim()})),st:E?r0.st:'Open',first:E?r0.first:1,T:E?r0.T:[],created:E?r0.created:Date.now(),tok:E?r0.tok:undefined,ac:E?r0.ac:undefined,rm:E?(r0.rm||[]):[],kind:st.kd,gs:st.kd==='tournament'?ni(gsI.value,1,100,5):0,sl0:ni(s0.value,1,100,1),sl1:ni(s1.value,1,100,ni(slots.value,2,100,25))});
   const hav=h('span',{class:'badge'}),hn=h('b',{style:'font-size:20px'}),hs=h('small',{class:'hint'}),hsl=h('b',{style:'color:#b48bff;font-size:20px'}),lc=h('div'),sumEl=h('div');
   function sum(){const r=cfg(),n=MODES[r.m];hav.textContent=(r.n[0]||'?').toUpperCase();hn.textContent=r.n||'Event name';hs.textContent=r.g+', '+r.m;hsl.textContent=r.N;lc.replaceChildren(linkCard(r));
     const L=['Team name','Tag','Captain','WhatsApp number'];if(r.lg)L.push('Team logo');if(r.ig)L.push(n+' player IGN'+(n>1?'s':''));if(r.pi)L.push(n+' player ID'+(n>1?'s':''));if(r.maps.length)L.push('Drop location ('+r.maps.join(', ')+')');r.tk.forEach(t=>L.push(t.ti||TT[t.t]));
@@ -2385,6 +2551,7 @@ function viewRegNew(r0){
     h('div',{class:'hd'},h('div',{class:'r1'},hav,h('span',null,hn,hs)),h('div',{class:'two'},h('div',{class:'lcard',style:'text-align:center'},hsl,h('small',{text:'slots'})),h('div',{class:'lcard',style:'text-align:center'},h('b',{text:st.ss+'',id:'ssx'}),h('small',{text:'matches'})))),
     sec('Event'),h('div',{class:'fc'},h('label',null,'Public event name',name),h('label',null,'Presented by',org),h('label',null,'WhatsApp number',h('div',{style:'display:flex;gap:8px;margin-top:5px'},cc,num)),h('small',{class:'hint',text:'Shown on the page so teams can contact you'})),
     sec('Details (optional)'),dt('Prize pool',prize),dt('Season',season),dt('Description and rules',desc),
+    h('div',{class:'fc'},h('b',{text:'Share card style',style:'color:var(--tx);font-size:16px'}),kseg),
     h('div',{class:'fc'},h('b',{text:'Page color',style:'color:var(--tx);font-size:16px'}),cw,thm()?h('button',{class:'btn ghost sm',type:'button',onclick:()=>{st.col=thm().accent;mark();sum()}},'Use my theme colour'):null),
     h('div',{class:'fc'},h('b',{text:'Link card',style:'color:var(--tx);font-size:16px'}),h('small',{class:'hint',text:'Event card preview'}),lc),
     sec('Format'),row('Game',game),h('div',{class:'fc'},h('b',{text:'Team size',style:'color:var(--tx);font-size:16px'}),seg),h('div',{class:'fc'},h('b',{text:'Registration type',style:'color:var(--tx);font-size:16px'}),kdb),row('Slots',h('span',{style:'width:96px'},slots)),gsR,row('Start slot',h('span',{style:'width:96px'},s0)),row('End slot (auto, locked)',h('span',{style:'width:96px'},s1)),h('p',{class:'hint',style:'margin:-2px 4px 8px',text:'Slots before the start slot and after the end slot are locked. Slot list and drop list show only this range.'}),row('Matches',h('span',{style:'display:flex;align-items:center;gap:12px'},stp(-1),sv,stp(1))),h('p',{class:'hint',style:'margin:-2px 4px 8px',text:'Total matches teams will play in this event'}),
@@ -2562,7 +2729,7 @@ async function notifyTeam(r,t){
   let d=String(t.wa||'').replace(/\D/g,'');if(!d){toast('This team has no WhatsApp number','err');return}
   if(d.length<=10)d=orgCC(r)+d;
   const u='https://api.whatsapp.com/send?phone='+d+'&text='+encodeURIComponent(notifyMsg(r,t));
-  const w=window.open(u,'_blank');t.nt=Date.now();await saveReg(r);if(!w)location.href=u;else render();
+  const w=openSafe(u,'_blank');t.nt=Date.now();await saveReg(r);if(!w)location.href=u;else render();
 }
 async function approveAll(r){const p=r.T.filter(t=>!t.k);let n=0;for(const t of p){const k=nextFree(r);if(!k)break;t.k=k;n++}await saveReg(r);render();toast(n+' team'+(n===1?'':'s')+' approved'+(n<p.length?'. Slots are full.':''),n?'ok':'err')}
 async function dupReg(r){const c=JSON.parse(JSON.stringify(r));Object.assign(c,{key:uid(),n:cl(r.n+' (copy)',60),T:[],st:'Open',first:1,at:'',op:'',cx:r.cx==='m'?'m':'s',sc:(r.sc||[]).map(x=>Object.assign({},x,{at:''})),created:Date.now()});await saveReg(c);toast('Duplicated. Update the name and date.','ok');go('redit',c.key)}
@@ -2574,7 +2741,7 @@ function cleanReg(o){
     p:Array.isArray(t.p)?t.p.slice(0,6).map(x=>({n:cl(x&&x.n,30),i:cl(x&&x.i,20)})):[],
     tk:(t.tk&&typeof t.tk==='object')?Object.fromEntries(Object.entries(t.tk).slice(0,8).map(e=>[cl(e[0],14),cl(e[1],100)])):{},
     logo:okImg(t.logo),cd:cl(t.cd,12),k:ni(t.k,0,100,0),nt:ni(t.nt,0,9e15,0),dup:cl(t.dup,80),sid:cl(t.sid,24)});
-  return{key:cl(o.key,40),n:j.n,org:j.o,wa:j.w,pz:j.pz,se:j.se,ds:j.ds,col:j.c,g:j.g,m:j.m,N:j.N,ss:j.s,op:j.op,cx:j.cx,at:j.t,tk:j.tk,sc:j.sc,grp:cl(o.grp,200),auto:!!o.auto,wd:j.wd,lg:j.lg,ig:j.ig,pi:j.pi,sb:SHEETRE.test(o.sb||'')?o.sb:'',maps:j.mp,dm:j.dm,msg:cl(o.msg,400),pt:cl(o.pt,60),olg:okImg(o.olg),
+  return{key:cl(o.key,40),n:j.n,org:j.o,wa:j.w,pz:j.pz,se:j.se,ds:j.ds,col:j.c,g:j.g,m:j.m,N:j.N,ss:j.s,op:j.op,cx:j.cx,at:j.t,tk:j.tk,sc:j.sc,grp:cl(o.grp,200),auto:!!o.auto,wd:j.wd,lg:j.lg,ig:j.ig,pi:j.pi,sb:SHEETRE.test(o.sb||'')?o.sb:'',maps:j.mp,dm:j.dm,msg:cl(o.msg,400),pt:cl(o.pt,60),olg:okImg(o.olg),ks:['g','t','l'].includes(o.ks)?o.ks:'g',
     st:['Open','Paused','Closed'].includes(o.st)?o.st:'Open',first:ni(o.first,1,100,1),T:o.T.slice(0,300).map(sT).filter(t=>t.n.trim()),created:ni(o.created,0,9e15,Date.now()),tok:cl(o.tok,60),ac:cl(o.ac,20),adm:!!o.adm,au:cl(o.au,30),rm:Array.isArray(o.rm)?o.rm.slice(0,300).map(x=>cl(x,24)):[],kind:o.kind==='tournament'?'tournament':'scrims',gs:ni(o.gs,0,100,0),sl0:ni(o.sl0,1,100,1),sl1:ni(o.sl1,1,100,j.N)};
 }
 function backupRegs(){if(!S.regs.length){toast('Nothing to back up yet','err');return}const d=new Date();download(new Blob([JSON.stringify({app:'ts-tools',v:1,regs:S.regs})],{type:'application/json'}),'ts-registrations-'+d.getFullYear()+pad2(d.getMonth()+1)+pad2(d.getDate())+'.json');toast('Backup downloaded','ok')}
@@ -2778,7 +2945,7 @@ function viewJoin(j,pv){
     if(t.x)body.push(h('p',{class:'hint',text:t.x}));
     if(t.t==='payment')body.push(h('div',{class:'lk'},h('span',{text:(t.a?'Pay ₹'+t.a+' to ':'Pay to ')+(t.u||'the organizer')}),t.u&&!isU?h('button',{type:'button','aria-label':'Copy',onclick:()=>copyT(t.u,'Copied')},svg(I.copy,'sico')):null));
     else if(t.u&&!isU&&t.t!=='ign')body.push(h('div',{class:'lk'},h('span',{text:t.u}),h('button',{type:'button','aria-label':'Copy',onclick:()=>copyT(t.u,'Copied')},svg(I.copy,'sico'))));
-    if(isU&&t.t!=='ign')body.push(h('button',{class:'btn ghost',type:'button',onclick:()=>window.open(t.u,'_blank','noopener')},t.t==='payment'?'Open payment link':'Open'));
+    if(isU&&t.t!=='ign')body.push(h('button',{class:'btn ghost',type:'button',onclick:()=>openSafe(t.u,'_blank','noopener')},t.t==='payment'?'Open payment link':'Open'));
     if(['instagram','discord','youtube','group'].includes(t.t))body.push(h('label',{class:'chk'},h('input',{type:'checkbox',onchange:e=>ans[t.id]=e.target.checked?'1':''}),'I have done this'));
     else body.push(h('label',null,t.t==='payment'?'Transaction / UTR ID':t.t==='ign'?'Your in-game ID':'Your answer',h('input',{type:'text',maxlength:'100',oninput:e=>ans[t.id]=e.target.value})));
     return h('div',{class:'pc'},h('h3',{text:t.ti||TT[t.t]}),...body);
@@ -2795,7 +2962,7 @@ function viewJoin(j,pv){
   if((closed||notyet)&&!conf)return h('div',{class:'page',style:'padding-top:12px;--ac:'+j.c},head,S.jbase&&prev?h('div',{class:'pc'},h('b',{text:stText()}),jExtra(j)):null,dsc,sch);
   const withdraw=()=>h('button',{class:'btn ghost',type:'button',onclick:async()=>{if(pv){toast('Preview only');return}let nm='';try{nm=dec(prev.slice(5)).n}catch(e){}
     if(!await ask('Withdraw team?','Your slot request will be cancelled and the organizer will be told on WhatsApp.','Withdraw','danger'))return;
-    if(S.jbase){try{await api(S.jbase,{a:'wd',id:j.i,tid:localStorage.getItem('ts_tid_'+j.i)});S.jst={s:'w'}}catch(e){toast(e.message,'err');return}}try{localStorage.removeItem('ts_join_'+j.i);localStorage.removeItem('ts_tid_'+j.i)}catch(e){}if(!S.jbase)window.open('https://wa.me/'+(j.w||'')+'?text='+encodeURIComponent('Withdraw team: '+nm+'\nEvent: '+j.n),'_blank');render()}},'Withdraw my team');
+    if(S.jbase){try{await api(S.jbase,{a:'wd',id:j.i,tid:localStorage.getItem('ts_tid_'+j.i)});S.jst={s:'w'}}catch(e){toast(e.message,'err');return}}try{localStorage.removeItem('ts_join_'+j.i);localStorage.removeItem('ts_tid_'+j.i)}catch(e){}if(!S.jbase)openSafe('https://wa.me/'+(j.w||'')+'?text='+encodeURIComponent('Withdraw team: '+nm+'\nEvent: '+j.n),'_blank');render()}},'Withdraw my team');
   if(conf)return h('div',{class:'page',style:'padding-top:12px;padding-bottom:40px;--ac:'+j.c},
     h('div',{class:'jh',style:'background:linear-gradient(150deg,'+j.c+',var(--bg) 85%);border-color:'+j.c},h('h1',{text:j.n}),j.o?h('p',{text:'Presented by '+j.o}):null),
     h('div',{class:'pc'},h('div',{class:'okc'},svg(I.ok)),h('h2',{style:'text-align:center;margin:12px 0 8px',text:'Slot '+S.jst.k+' confirmed'}),
@@ -2824,7 +2991,7 @@ function viewJoin(j,pv){
 function joinDone(j,o,code,live,x){
   x=x||{};let cur=code;const cd=x.cd||o.cd||'',gl=x.g&&/^https?:\/\//i.test(x.g)?x.g:'',auto=live&&x.s==='a';
   const msg=()=>live?'I registered '+o.n+' for '+j.n+(cd?'\nTeam code: '+cd:'')+'\nRegister here: '+cur:'Registration for '+j.n+'\nTeam: '+o.n+(cd?'\nTeam code: '+cd:'')+'\nCode:\n'+code;
-  const wa=()=>{const m=msg();if(m.length<3500)window.open('https://wa.me/'+(j.w||'')+'?text='+encodeURIComponent(m),'_blank');else{copyT(code,'Code copied. Paste it in the chat.');window.open('https://wa.me/'+(j.w||''),'_blank')}};
+  const wa=()=>{const m=msg();if(m.length<3500)openSafe('https://wa.me/'+(j.w||'')+'?text='+encodeURIComponent(m),'_blank');else{copyT(code,'Code copied. Paste it in the chat.');openSafe('https://wa.me/'+(j.w||''),'_blank')}};
   const sb=(ic,l,c,fn)=>h('button',{class:'sb',type:'button',onclick:fn},h('i',{style:'background:'+c},svg(I[ic],'sico')),l);
   const cdRow=cd?h('div',{class:'lk'},h('span',{text:'Team code: '+cd}),h('button',{type:'button','aria-label':'Copy team code',onclick:()=>copyT(cd,'Code copied')},svg(I.copy,'sico'))):null;
   const card=h('div',{class:'tm',style:'margin:0'},avatar(o,42),h('div',null,h('b',{text:o.n}),h('small',{text:j.n})),h('span',{class:'chip',text:auto?'Slot '+x.k:'Pending'}));
@@ -2839,7 +3006,7 @@ function joinDone(j,o,code,live,x){
     h('p',{class:'hint',style:'text-align:center',text:live?'Your registration is sent to the organizer. Open this page again to see your slot status.':'Last step: send your team code to the organizer. Your slot is confirmed once they approve it.'}),
     card,cdRow,
     h('div',{class:'lk'},svg(I.link,'sico'),sp,h('button',{type:'button','aria-label':'Copy',onclick:()=>copyT(live?cur:code,live?'Link copied':'Code copied')},svg(I.copy,'sico'))),
-    h('div',{class:'two'},sb('wa','WhatsApp','#25d366',wa),sb('tg','Telegram','#2aabee',()=>window.open('https://t.me/share/url?url='+encodeURIComponent(location.href.split('#')[0])+'&text='+encodeURIComponent(msg()),'_blank')),sb('copy',live?'Copy link':'Copy code','#3a4a7a',()=>copyT(live?cur:code,live?'Link copied':'Code copied')),sb('more','More','#3a4a7a',()=>shareText('Team code',msg())))].filter(Boolean),
+    h('div',{class:'two'},sb('wa','WhatsApp','#25d366',wa),sb('tg','Telegram','#2aabee',()=>openSafe('https://t.me/share/url?url='+encodeURIComponent(location.href.split('#')[0])+'&text='+encodeURIComponent(msg()),'_blank')),sb('copy',live?'Copy link':'Copy code','#3a4a7a',()=>copyT(live?cur:code,live?'Link copied':'Code copied')),sb('more','More','#3a4a7a',()=>shareText('Team code',msg())))].filter(Boolean),
     actions:[{label:'Done',kind:'primary',value:true}]});
 }
 
@@ -3236,7 +3403,7 @@ async function sheetHelp(){
     ['Connect here','Come back to this app, tap Connect Google Sheet, paste the URL, tap Test connection, then Save.']];
   await modal({title:'How to connect Google Sheet',body:[h('p',{class:'hint',text:'One-time setup, about 10 minutes. Use Chrome.'}),
     ...steps.map((s,i)=>h('div',{class:'tm',style:'align-items:flex-start;margin:0'},h('span',{class:'badge',style:'flex:0 0 34px;height:34px;font-size:15px',text:String(i+1)}),h('div',null,h('b',{text:s[0]}),h('small',{text:s[1]})))),
-    h('div',{class:'two'},h('button',{class:'btn primary',type:'button',onclick:()=>copyT(GS_CODE,'Script code copied')},'Copy script code'),h('button',{class:'btn ghost',type:'button',onclick:()=>window.open('https://sheets.google.com','_blank','noopener')},'Open Google Sheets'))],actions:[{label:'Close',kind:'primary',value:true}]});
+    h('div',{class:'two'},h('button',{class:'btn primary',type:'button',onclick:()=>copyT(GS_CODE,'Script code copied')},'Copy script code'),h('button',{class:'btn ghost',type:'button',onclick:()=>openSafe('https://sheets.google.com','_blank','noopener')},'Open Google Sheets'))],actions:[{label:'Close',kind:'primary',value:true}]});
 }
 
 /* ============ boot ============ */
@@ -3253,9 +3420,9 @@ async function sheetHelp(){
   if(/^#a=[\w-]+\.[\w-]+\.[\w-]+$/.test(location.hash))toast('This admin link is outdated. Ask the owner for the new link and code.','err');
   if(am){await importAdmin(am[1],am[2]);try{history.replaceState({view:S.view,key:S.openKey},'',location.pathname+location.search)}catch(e){}render(true);return}
   const qp=new URLSearchParams(location.search),jh=location.hash.indexOf('#j=')===0?location.hash:(qp.get('j')?'#j='+qp.get('j'):'');
-  const jj=/^#j=([\w-]+)\.([\w-]+)$/.exec(jh);
-  if(jj){
-    S.view='join';S.jbase='https://script.google.com/macros/s/'+jj[1]+'/exec';render(true);
+  const jj=/^#j=(?:([\w-]+)\.)?([\w-]+)$/.exec(jh);
+  if(jj&&(jj[1]||/^[\w-]+$/.test(CONFIG.sid))){
+    S.view='join';S.jbase='https://script.google.com/macros/s/'+(jj[1]||CONFIG.sid)+'/exec';render(true);
     try{const x=await api(S.jbase+'?'+new URLSearchParams({a:'reg',id:jj[2]}));const j=cleanJ(x.cfg);if(!j)throw new Error('This registration was not found.');S.join=j;S.jinfo={st:x.st,full:!!x.full,taken:x.taken||{}};await teamStatus()}catch(e){S.jerr=e.message}
     try{history.replaceState({view:'join'},'')}catch(e){}
     render(true);startJoinPoll();return;
