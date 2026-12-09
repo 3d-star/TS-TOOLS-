@@ -2467,6 +2467,7 @@ async function makePreview(r,link){
   await modal({title:'Preview for GitHub',body:[
     h('p',{text:'Step 1. Save both files (tap each button).'}),
     bt('Download card image',()=>{download(blob,slug+'.jpg');toast('Image saved: '+slug+'.jpg','ok')},'primary'),
+    bt('Download as og.jpg (site card)',()=>{download(blob,'og.jpg');toast('Saved: og.jpg','ok')}),
     bt('Download page file',()=>{download(new Blob([html],{type:'text/html'}),slug+'.html');toast('Saved: '+slug+'.html','ok')},'primary'),
     h('p',{class:'hint',text:'If the page file does not save, tap the button below. On GitHub use Add file \u2192 Create new file, name it '+slug+'.html and paste the code.'}),
     bt('Copy page code',()=>copyT(html,'Page code copied')),
