@@ -14,7 +14,7 @@
 <meta property="og:url" content="https://3d-star.github.io/TS-TOOLS-/">
 <meta property="og:image" content="https://3d-star.github.io/TS-TOOLS-/og.jpg">
 <meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
+<meta property="og:image:height" content="1200">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="Team registration, auto slot list and live points table for esports scrims and tournaments.">
 <style id="fb">html{display:none!important}</style>
@@ -2414,6 +2414,65 @@ async function showQr(r,link){
   const v=await modal({title:'Registration QR',body:[cv,h('p',{class:'hint',style:'text-align:center;margin:8px 0 0',text:(r.n||'Registration')+'. Scan to open the registration.'})],actions:[{label:'Close',value:false},{label:'Save image',kind:'primary',value:true}]});
   if(v&&blob){download(blob,safeFile(r.n||'registration')+'_qr.png');toast('QR saved','ok')}
 }
+function rrect(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()}
+function wrapT(c,t,mw,ml){
+  const L=[];let cur='';
+  for(const x of String(t).split(/\s+/)){const n=cur?cur+' '+x:x;if(cur&&c.measureText(n).width>mw){L.push(cur);cur=x}else cur=n}
+  if(cur)L.push(cur);
+  if(L.length>ml){L.length=ml;let q=L[ml-1];while(q.length>1&&c.measureText(q+'\u2026').width>mw)q=q.slice(0,-1);L[ml-1]=q+'\u2026'}
+  return L;
+}
+async function cardImage(r){
+  const W=1200,H=630,cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d');
+  const ks=['g','t','l'].includes(r.ks)?r.ks:'g',col=r.col||(thm()&&thm().accent)||COLS[0],light=ks==='l';
+  const tx=light?'#0b1020':'#ffffff',mu=light?'#4a5275':'rgba(255,255,255,.78)',F='system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
+  if(ks==='g'){const g=c.createLinearGradient(0,0,W,H);g.addColorStop(0,col);g.addColorStop(.85,'#0b0d14');c.fillStyle=g;c.fillRect(0,0,W,H)}
+  else if(ks==='t'){c.fillStyle='#0e1120';c.fillRect(0,0,W,H);c.fillStyle=col;c.fillRect(0,0,28,H)}
+  else{c.fillStyle='#f4f6ff';c.fillRect(0,0,W,H)}
+  c.textBaseline='alphabetic';
+  const chip=[r.g,r.se].filter(Boolean).join(' \u00b7 ').toUpperCase();
+  if(chip){c.font='bold 26px '+F;const w=c.measureText(chip).width+44;rrect(c,70,56,w,52,26);c.fillStyle=light?col:'rgba(255,255,255,.18)';c.fill();c.fillStyle=light?'#fff':tx;c.fillText(chip,92,92)}
+  c.font='600 26px '+F;const st0='Registration open',sw=c.measureText(st0).width;
+  c.fillStyle=light?'#0a7a4b':'#d6ffe9';c.fillText(st0,W-70-sw,92);c.beginPath();c.arc(W-70-sw-18,82,8,0,7);c.fillStyle='#3ddc97';c.fill();
+  const lg=r.olg&&/^data:image\//.test(r.olg)?await loadImg(r.olg):null;let tx0=70;
+  if(lg){const S=150,x=70,y=140;c.save();rrect(c,x,y,S,S,30);c.clip();const k=Math.max(S/lg.width,S/lg.height),dw=lg.width*k,dh=lg.height*k;c.drawImage(lg,x+(S-dw)/2,y+(S-dh)/2,dw,dh);c.restore();rrect(c,x,y,S,S,30);c.lineWidth=2;c.strokeStyle=light?'#d6dcf5':'rgba(255,255,255,.3)';c.stroke();tx0=250}
+  c.font='800 72px '+F;const T=wrapT(c,r.n||'Event name',W-70-tx0,2),ys=T.length===1?[235]:[205,285];
+  c.fillStyle=tx;T.forEach((l,i)=>c.fillText(l,tx0,ys[i]));
+  if(r.org){c.font='500 30px '+F;c.fillStyle=mu;const o=wrapT(c,'Presented by '+r.org,W-70-tx0,1)[0];c.fillText(o,tx0,ys[T.length-1]+48)}
+  const mt=r.at?new Date(r.at):null,sts=[['Slots',String(r.N)],['Team size',r.m]];
+  if(r.pz)sts.push(['Prize pool',r.pz]);
+  if(mt&&!isNaN(mt))sts.push(['Match',mt.toLocaleString([],{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})]);
+  const n=Math.min(4,sts.length),bw=(W-140-(n-1)*20)/n;
+  if(ks==='t'){c.save();c.setLineDash([12,10]);c.strokeStyle='rgba(255,255,255,.3)';c.lineWidth=2;c.beginPath();c.moveTo(70,372);c.lineTo(W-70,372);c.stroke();c.restore()}
+  sts.slice(0,4).forEach((x,i)=>{
+    const bx=70+i*(bw+20);rrect(c,bx,395,bw,105,16);c.fillStyle=light?'#ffffff':'rgba(0,0,0,.38)';c.fill();if(light){c.lineWidth=2;c.strokeStyle='#e1e6f7';c.stroke()}
+    c.font='500 22px '+F;c.fillStyle=mu;c.fillText(x[0],bx+20,430);
+    let fs=38;c.font='800 '+fs+'px '+F;while(c.measureText(x[1]).width>bw-40&&fs>18){fs-=2;c.font='800 '+fs+'px '+F}
+    c.fillStyle=light?'#0b1020':'#fff';c.fillText(x[1],bx+20,480);
+  });
+  rrect(c,70,527,W-140,72,18);c.fillStyle=(light||ks==='t')?col:'#ffffff';c.fill();
+  c.font='800 34px '+F;c.fillStyle=(light||ks==='t')?'#ffffff':'#0b1020';c.textAlign='center';c.fillText('Register now',W/2,575);c.textAlign='left';
+  let q=.9,b;for(let i=0;i<5;i++){b=await new Promise(res=>cv.toBlob(res,'image/jpeg',q));if(b&&b.size<290000)break;q-=.1}
+  if(!b)throw new Error('image');return b;
+}
+async function makePreview(r,link){
+  const base=siteBase().replace(/[^/]*$/,''),sl=(r.n||'event').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,30)||'event',
+    slug=sl+'-'+String(r.key||'').replace(/[^a-z0-9]/gi,'').slice(-4).toLowerCase(),page=base+slug+'.html',img=base+slug+'.jpg';
+  let blob;try{blob=await cardImage(r)}catch(e){toast('Could not make the card image','err');return}
+  const esc=x=>String(x).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+  const mt=r.at?new Date(r.at):null,title=(r.n||'Registration')+(r.org?' by '+r.org:''),
+    desc=[r.g,r.m,r.N+' slots',r.pz?'Prize '+r.pz:'',(mt&&!isNaN(mt))?mt.toLocaleString([],{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):''].filter(Boolean).join(' | ')+'. Tap to register.';
+  const html='<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">\n<title>'+esc(title)+'</title>\n<meta name="robots" content="noindex">\n<meta property="og:type" content="website">\n<meta property="og:title" content="'+esc(title)+'">\n<meta property="og:description" content="'+esc(desc)+'">\n<meta property="og:url" content="'+esc(page)+'">\n<meta property="og:image" content="'+esc(img)+'">\n<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">\n<meta name="twitter:card" content="summary_large_image">\n<style>body{background:#0b0d14;color:#fff;font:16px system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;text-align:center}a{color:#18d4e8}</style>\n</head><body><p>Opening registration...<br><a href="'+esc(link)+'">Tap here if it does not open</a></p>\n<script>location.replace('+JSON.stringify(link).replace(/</g,'\\u003c')+')<\/script>\n</body></html>\n';
+  download(blob,slug+'.jpg');await new Promise(z=>setTimeout(z,600));download(new Blob([html],{type:'text/html'}),slug+'.html');
+  const v=await modal({title:'Preview files saved',body:[
+    h('p',{class:'hint',text:'2 files saved: '+slug+'.jpg and '+slug+'.html'}),
+    h('p',{text:'1. GitHub repo \u2192 Add file \u2192 Upload files.'}),
+    h('p',{text:'2. Upload both files in the same place as index.html, then Commit changes.'}),
+    h('p',{text:'3. After 1-2 minutes share this link. It shows the card in chats and then opens the registration:'}),
+    h('div',{class:'lk'},svg(I.link,'sico'),h('span',{text:page}))
+  ],actions:[{label:'Close',value:false},{label:'Copy link',kind:'primary',value:true}]});
+  if(v)copyT(page,'Preview link copied');
+}
 function shortRow(r,link){
   const act=(u,t)=>[h('button',{type:'button','aria-label':'Copy link',onclick:()=>copyT(u,t)},svg(I.copy,'sico')),h('button',{type:'button','aria-label':'Share link',onclick:()=>shareText(r.n+' registration',u)},svg(I.share,'sico'))];
   const direct=h('div',null,h('p',{class:'hint',style:'margin:8px 0 4px',text:'Registration link (always works)'}),h('div',{class:'lk'},svg(I.link,'sico'),h('span',{text:link}),...act(link,'Link copied')));
@@ -2424,7 +2483,8 @@ function shortRow(r,link){
   const tools=h('div',{class:'row',style:'margin-top:8px;gap:8px'},
     h('button',{class:'btn ghost sm',type:'button',style:'flex:1',onclick:()=>openSafe(link,'_blank')},'Test link'),
     h('button',{class:'btn ghost sm',type:'button',style:'flex:1',onclick:()=>showQr(r,link)},'QR code'),mk);
-  return h('div',null,direct,tools,shortBox);
+  const pv=h('button',{class:'btn ghost sm wide',type:'button',style:'margin-top:8px',onclick:()=>makePreview(r,link)},'Make preview card');
+  return h('div',null,direct,tools,pv,shortBox);
 }
 function nextFree(r){const lo=loS(r),hi=hiS(r),f=Math.min(hi,Math.max(lo,r.first||lo));for(let k=f;k<=hi;k++)if(!slotOf(r,k))return k;for(let k=lo;k<f;k++)if(!slotOf(r,k))return k;return 0}
 const SITE='https://3d-star.github.io/TS-TOOLS-/';
