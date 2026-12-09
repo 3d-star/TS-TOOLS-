@@ -9,12 +9,12 @@
 <meta name="referrer" content="no-referrer">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="TS Tools">
-<meta property="og:title" content="Rosseneri BGIS Special: Register Now">
-<meta property="og:description" content="Entry 45 RS | 4 matches, casting, 16/18 teams lobby, certificate. Prizepool 220-120-65 + free slot. Tap to register.">
+<meta property="og:title" content="TS Tools: Esports Registration &amp; Points Table">
+<meta property="og:description" content="Team registration, slot list, drop list and live points table for esports scrims and tournaments.">
 <meta property="og:url" content="https://3d-star.github.io/TS-TOOLS-/">
 <meta property="og:image" content="https://3d-star.github.io/TS-TOOLS-/og.jpg">
 <meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="1200">
+<meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="Team registration, auto slot list and live points table for esports scrims and tournaments.">
 <style id="fb">html{display:none!important}</style>
@@ -2463,14 +2463,18 @@ async function makePreview(r,link){
   const mt=r.at?new Date(r.at):null,title=(r.n||'Registration')+(r.org?' by '+r.org:''),
     desc=[r.g,r.m,r.N+' slots',r.pz?'Prize '+r.pz:'',(mt&&!isNaN(mt))?mt.toLocaleString([],{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):''].filter(Boolean).join(' | ')+'. Tap to register.';
   const html='<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">\n<title>'+esc(title)+'</title>\n<meta name="robots" content="noindex">\n<meta property="og:type" content="website">\n<meta property="og:title" content="'+esc(title)+'">\n<meta property="og:description" content="'+esc(desc)+'">\n<meta property="og:url" content="'+esc(page)+'">\n<meta property="og:image" content="'+esc(img)+'">\n<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">\n<meta name="twitter:card" content="summary_large_image">\n<style>body{background:#0b0d14;color:#fff;font:16px system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;text-align:center}a{color:#18d4e8}</style>\n</head><body><p>Opening registration...<br><a href="'+esc(link)+'">Tap here if it does not open</a></p>\n<script>location.replace('+JSON.stringify(link).replace(/</g,'\\u003c')+')<\/script>\n</body></html>\n';
-  download(blob,slug+'.jpg');
-  const v=await modal({title:'Make preview: 2 files',body:[
-    h('p',{text:'File 1 saved: '+slug+'.jpg (card image)'}),
-    h('p',{text:'File 2: tap "Save page file" below to save '+slug+'.html'}),
-    h('p',{class:'hint',text:'Then on GitHub: Add file \u2192 Upload files. Upload both files in the same place as index.html and Commit changes. After 1-2 minutes share this link:'}),
-    h('div',{class:'lk'},svg(I.link,'sico'),h('span',{text:page}))
-  ],actions:[{label:'Close',value:false},{label:'Save page file',kind:'primary',value:true}]});
-  if(v){download(new Blob([html],{type:'text/html'}),slug+'.html');copyT(page,'Page file saved. Link copied')}
+  const bt=(t,fn,k)=>h('button',{class:'btn '+(k||'ghost')+' wide',type:'button',onclick:fn},t);
+  await modal({title:'Preview for GitHub',body:[
+    h('p',{text:'Step 1. Save both files (tap each button).'}),
+    bt('Download card image',()=>{download(blob,slug+'.jpg');toast('Image saved: '+slug+'.jpg','ok')},'primary'),
+    bt('Download page file',()=>{download(new Blob([html],{type:'text/html'}),slug+'.html');toast('Saved: '+slug+'.html','ok')},'primary'),
+    h('p',{class:'hint',text:'If the page file does not save, tap the button below. On GitHub use Add file \u2192 Create new file, name it '+slug+'.html and paste the code.'}),
+    bt('Copy page code',()=>copyT(html,'Page code copied')),
+    h('p',{text:'Step 2. GitHub \u2192 Add file \u2192 Upload files. Upload both files where index.html is, then Commit changes.'}),
+    h('p',{text:'Step 3. After 1-2 minutes share THIS link (not the normal registration link):'}),
+    h('div',{class:'lk'},svg(I.link,'sico'),h('span',{text:page})),
+    bt('Copy preview link',()=>copyT(page,'Preview link copied'))
+  ],actions:[{label:'Close',value:false}]});
 }
 function shortRow(r,link){
   const act=(u,t)=>[h('button',{type:'button','aria-label':'Copy link',onclick:()=>copyT(u,t)},svg(I.copy,'sico')),h('button',{type:'button','aria-label':'Share link',onclick:()=>shareText(r.n+' registration',u)},svg(I.share,'sico'))];
