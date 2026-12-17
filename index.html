@@ -477,7 +477,7 @@ th{color:#8fb8ff}
 // Example: contactLabel:'Message us on WhatsApp', contactUrl:'https://wa.me/91XXXXXXXXXX'
 const CONFIG={contactLabel:'',contactUrl:'',
 // Paste your Apps Script ID here (the long text between /s/ and /exec in your Sheet URL). Registration links become much shorter.
-sid:'AKfycbxdanxWJ51KY0FdbpP9HMg_wxXXxDRGIFs944F8nobO6waZK_ROi70kUbwPnPfOoVmV'};
+sid:'AKfycbxajM3aYKAU561yhtR5B1Lw5i0yZmwKU140OpTyNP3ruaK9LBcEkkIDx5Okd2251C2A'};
 
 const MAXPOS=60;
 const PRESETS={bgmi:{label:'BGMI / PUBG Mobile',pts:[10,6,5,4,3,2,1,1]},ff:{label:'Free Fire',pts:[12,9,8,7,6,5,4,3,2,1]}};
@@ -2910,7 +2910,7 @@ function shortRow(r,link){
   return h('div',null,direct,tools,pv,shortBox);
 }
 function nextFree(r){const lo=loS(r),hi=hiS(r),f=Math.min(hi,Math.max(lo,r.first||lo));for(let k=f;k<=hi;k++)if(!slotOf(r,k))return k;for(let k=lo;k<f;k++)if(!slotOf(r,k))return k;return 0}
-const SITE='https://3d-star.github.io/TS-TOOLS-/';
+const SITE='https://3d-star.github.io/RS-STUDIO/';
 const siteBase=()=>/^https?:$/.test(location.protocol)?location.origin+location.pathname:SITE;
 const joinLink=r=>(r.sb||sheetBase())?siteBase()+'?j='+((CONFIG.sid&&sidOf(r.sb||sheetBase())===CONFIG.sid)?'':sidOf(r.sb||sheetBase())+'.')+r.key:siteBase()+'?join='+enc(noImg(toJ(r)));
 async function copyT(t,m){try{await navigator.clipboard.writeText(t);toast(m||'Copied','ok')}catch(e){toast('Could not copy','err')}}
